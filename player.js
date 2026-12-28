@@ -1,0 +1,57 @@
+import * as THREE from 'three';
+import { PLAYER } from './config.js';
+import { camera, loadModel, ISLAND_R, CHURCH } from './world.js';
+import { sfx, walk, setLoop } from './audio.js';
+
+export const player = { pos:new THREE.Vector3(0,0,14), yaw:0, pitch:0 };
+const blades=[-1,1].map(side=>{
+  const g=new THREE.Group(); g.position.set(side*.42,-.34,-.7); camera.add(g);
+  const temp=new THREE.Mesh(new THREE.BoxGeometry(.03,.07,.8), new THREE.MeshStandardMaterial({color:0xcfd8e6,metalness:.8,roughness:.25}));
+  temp.position.z=-.3; g.add(temp);
+  loadModel('blade.glb', .9, m=>{ g.remove(temp); g.add(m); });
+  return { g, side };
+});
+
+export function resetPlayer(){
+  Object.assign(player,{ hp:PLAYER.hp, vy:0, y:0, cd:0, swing:1, hand:0, dodge:0, hurt:0, shake:0 });
+  player.pos.set(0,0,14); player.yaw=player.pitch=0;
+}
+export function attack(onHit){
+  if(player.cd>0) return;
+  player.cd=PLAYER.cooldown; player.swing=0; player.hand^=1; sfx('swordswing.mp3'); onHit();
+}
+export function jump(){ if(player.y===0) player.vy=PLAYER.jump; }
+export function dodge(){ if(player.dodge<=0) player.dodge=PLAYER.dodgeTime; }
+export function hurtPlayer(n){
+  if(player.dodge>0 || player.hp<=0) return false;
+  player.hp=Math.max(0,player.hp-n); player.hurt=PLAYER.regenDelay; player.shake=.3; return true;
+}
+export function updatePlayer(dt, input){
+  const s=Math.sin(player.yaw), c=Math.cos(player.yaw);
+  let x=input.x, z=input.y;
+  if(player.dodge>0 && !x && !z) z=-1;
+  const speed=player.dodge>0?PLAYER.dodgeSpeed:PLAYER.speed;
+  player.pos.x+=(x*c+z*s)*speed*dt; player.pos.z+=(z*c-x*s)*speed*dt;
+  player.pos.clampLength(0,ISLAND_R);
+  const p=player.pos;
+  if(p.x>CHURCH.min.x && p.x<CHURCH.max.x && p.z<CHURCH.max.z) p.z=CHURCH.max.z;
+  player.vy-=20*dt; player.y=Math.max(0,player.y+player.vy*dt); if(!player.y) player.vy=0;
+  for(const k of ['cd','dodge','hurt','shake']) player[k]=Math.max(0,player[k]-dt);
+  if(!player.hurt && player.hp>0) player.hp=Math.min(PLAYER.hp,player.hp+PLAYER.regen*dt);
+
+  const moving=Math.hypot(x,z)>.1 && !player.y;
+  walk.playbackRate=Math.hypot(x,z)>.85?1.5:1; setLoop(walk,moving);
+
+  const jitter=()=>(Math.random()-.5)*player.shake*.4;
+  camera.position.set(p.x+jitter(), 1.65+player.y+jitter(), p.z);
+  camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+
+  // 左右手交替斜劈
+  player.swing=Math.min(1,player.swing+dt/.28);
+  const arc=Math.sin(player.swing*Math.PI);
+  blades.forEach(({g,side},i)=>{
+    const k=i===player.hand?arc:0;
+    g.position.set(side*(.42-.45*k), -.34+.12*k, -.7-.25*k);
+    g.rotation.set(.35-1.4*k, side*.15+side*.9*k, -side*1.1*k);
+  });
+}
