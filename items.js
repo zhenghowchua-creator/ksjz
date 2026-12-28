@@ -1,0 +1,25 @@
+import * as THREE from 'three';
+import { PACK, PLAYER } from './config.js';
+import { scene } from './world.js';
+
+export const bag={ packs:0 };
+const onMap=[]; let timer=0;
+const geo=new THREE.BoxGeometry(.45,.3,.45), mat=new THREE.MeshStandardMaterial({color:0xf1ead8,emissive:0x8a1f25});
+
+export function resetItems(){ bag.packs=0; timer=5; onMap.splice(0).forEach(m=>scene.remove(m)); }
+export function updateItems(dt, player){
+  if((timer-=dt)<=0 && onMap.length<PACK.maxOnMap){
+    timer=PACK.interval;
+    const m=new THREE.Mesh(geo,mat), a=Math.random()*Math.PI, r=5+Math.random()*10; // 只刷在庭院南侧，保证拿得到
+    m.position.set(Math.cos(a)*r,.5,Math.sin(a)*r); m.castShadow=true; scene.add(m); onMap.push(m);
+  }
+  for(let i=onMap.length-1;i>=0;i--){
+    const m=onMap[i]; m.rotation.y+=dt;
+    if(Math.hypot(m.position.x-player.pos.x,m.position.z-player.pos.z)<1.2){ scene.remove(m); onMap.splice(i,1); bag.packs++; }
+  }
+}
+export function usePack(player){
+  if(!bag.packs || player.hp>=PLAYER.hp) return;
+  bag.packs--;
+  player.hp=Math.min(PLAYER.hp, player.hp+PLAYER.hp*PACK.flat+(PLAYER.hp-player.hp)*PACK.missing);
+}

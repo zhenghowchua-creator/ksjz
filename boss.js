@@ -12,7 +12,7 @@ loadModel('akaza.glb', BOSS.height, (m,clips)=>{
 });
 // 冲击波环：蓄力预警与出拳特效共用
 const rings=[];
-function ring(color, life, size){
+export function ring(color, life, size){
   const m=new THREE.Mesh(new THREE.RingGeometry(.85,1,64).rotateX(-Math.PI/2),
     new THREE.MeshBasicMaterial({color,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
   m.position.copy(root.position).y=.05; scene.add(m); rings.push({m,life,size,t:0});

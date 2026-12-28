@@ -1,9 +1,11 @@
-import { BOSS, PLAYER } from './config.js';
+import { BOSS, PLAYER, PLUNGE } from './config.js';
 import { scene, camera, renderer, updateWorld } from './world.js';
-import { player, resetPlayer, updatePlayer, attack, jump, dodge, hurtPlayer } from './player.js';
-import { boss, resetBoss, updateBoss, damageBoss } from './boss.js';
+import { player, resetPlayer, updatePlayer, attack, jump, dodge, hurtPlayer, showBlades } from './player.js';
+import { boss, resetBoss, updateBoss, damageBoss, ring } from './boss.js';
 import { sfx, bgm, walk, setLoop } from './audio.js';
 
+import { gun, fire, updateGun, showGun, resetGun } from './gun.js';
+import { bag, updateItems, usePack, resetItems } from './items.js';
 const $=id=>document.getElementById(id);
 const input={x:0,y:0}, keys=new Set();
 let running=false, over=true, stickId=null, lookId=null, last={};
@@ -13,13 +15,29 @@ function popDamage(n){
   e.style.left=45+Math.random()*10+'%'; e.style.top=35+Math.random()*10+'%';
   document.body.append(e); setTimeout(()=>e.remove(),700);
 }
+let weapon='blade';
+function setWeapon(w){
+  if(player.plunge) return;
+  weapon=w; showBlades(w==='blade'); showGun(w==='gun'); $('attack').textContent=w==='blade'?'斩':'射';
+}
+const useWeapon=()=>weapon==='blade'?attack(strike):fire();
+const heal=()=>usePack(player);
+function deal(n){
+  if(over||boss.hp<=0) return;
+  damageBoss(n); popDamage(n); if(boss.hp<=0) end('胜利');
+}
+function plungeImpact(){
+  ring(0xffe7a8,.5,PLUNGE.radius);
+  if(Math.hypot(boss.pos.x-player.pos.x,boss.pos.z-player.pos.z)<PLUNGE.radius && boss.hp>0){
+    sfx('blood2.mp3'); deal(Math.round(PLAYER.damage*PLUNGE.multiplier));
+  }
+}
 function strike(){
   const dx=boss.pos.x-player.pos.x, dz=boss.pos.z-player.pos.z, d=Math.hypot(dx,dz);
   const facing=(-Math.sin(player.yaw)*dx-Math.cos(player.yaw)*dz)/(d||1);
   if(boss.hp<=0 || d>PLAYER.range || facing<.6) return;
   const n=PLAYER.damage+Math.floor(Math.random()*6);
-  damageBoss(n); popDamage(n); sfx(Math.random()<.5?'blood1.mp3':'blood2.mp3');
-  if(boss.hp<=0) end('胜利');
+  sfx(Math.random()<.5?'blood1.mp3':'blood2.mp3'); deal(n);
 }
 function onBossHit(n){
   if(!hurtPlayer(n)) return;
@@ -31,7 +49,7 @@ function end(text){
   setTimeout(()=>{ running=false; setLoop(walk,false); $('start').textContent=text+'，再战'; $('menu').hidden=false; $('menu').style.display='flex'; },3000);
 }
 function start(){
-  if(over){ resetPlayer(); resetBoss(); $('sub').textContent=''; over=false; }
+  if(over){ resetPlayer(); resetBoss(); resetGun(); resetItems(); setWeapon('blade'); $('sub').textContent=''; over=false; }
   running=true; $('menu').style.display='none'; setLoop(bgm,true);
 }
 function pause(){
@@ -40,7 +58,13 @@ function pause(){
   $('start').textContent='继续'; $('menu').style.display='flex';
 }
 const press=(id,fn)=>$(id).addEventListener('pointerdown',()=>running&&!over&&fn());
-press('attack',()=>attack(strike)); press('jump',jump); press('dodge',dodge);
+press('attack',useWeapon); press('pack',heal);
+let swipeY=null;
+$('weapon').addEventListener('pointerdown',e=>{ swipeY=e.clientY; $('weapon').setPointerCapture(e.pointerId); });
+$('weapon').addEventListener('pointerup',e=>{
+  if(running&&!over&&swipeY!==null&&swipeY-e.clientY>25) setWeapon(weapon==='blade'?'gun':'blade');
+  swipeY=null;
+}); press('jump',jump); press('dodge',dodge);
 $('start').onclick=start; $('pause').onclick=pause;
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
 document.addEventListener('visibilitychange',()=>document.hidden&&pause());
@@ -63,7 +87,7 @@ $('look').onpointermove=e=>{
 $('look').onpointerup=$('look').onpointercancel=()=>lookId=null;
 addEventListener('keydown',e=>{
   keys.add(e.code); if(!running||over) return;
-  if(e.code==='KeyJ') attack(strike); if(e.code==='Space') jump(); if(e.code==='ShiftLeft') dodge(); if(e.code==='Escape') pause();
+  if(e.code==='KeyJ') useWeapon(); if(e.code==='KeyQ') setWeapon(weapon==='blade'?'gun':'blade'); if(e.code==='KeyH') heal(); if(e.code==='Space') jump(); if(e.code==='ShiftLeft') dodge(); if(e.code==='Escape') pause();
 });
 addEventListener('keyup',e=>keys.delete(e.code));
 
@@ -73,7 +97,10 @@ renderer.setAnimationLoop(now=>{
   const dt=Math.min(.05,(now-prev)/1000); prev=now;
   if(running){
     const kx=keys.has('KeyD')-keys.has('KeyA'), ky=keys.has('KeyS')-keys.has('KeyW');
-    updatePlayer(dt, kx||ky?{x:kx,y:ky}:input);
+    if(updatePlayer(dt, kx||ky?{x:kx,y:ky}:input)) plungeImpact();
+    updateGun(dt, boss, deal); if(!over) updateItems(dt, player);
+    $('weapon').textContent=weapon==='blade'?'双刀':`沙鹰 ${gun.reload>0?'装弹中':gun.ammo}`;
+    $('pack').textContent=`医疗包 ${bag.packs}`;
     updateBoss(dt, player, onBossHit);
     updateWorld(dt);
     $('hp').style.width=player.hp/PLAYER.hp*100+'%'; $('bossHp').style.width=boss.hp/BOSS.hp*100+'%';

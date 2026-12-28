@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { PLAYER } from './config.js';
+import { PLAYER, PLUNGE } from './config.js';
 import { camera, loadModel, ISLAND_R, CHURCH } from './world.js';
 import { sfx, walk, setLoop } from './audio.js';
 
@@ -13,14 +13,22 @@ const blades=[-1,1].map(side=>{
 });
 
 export function resetPlayer(){
-  Object.assign(player,{ hp:PLAYER.hp, vy:0, y:0, cd:0, swing:1, hand:0, dodge:0, hurt:0, shake:0 });
+  Object.assign(player,{ hp:PLAYER.hp, vy:0, y:0, cd:0, swing:1, hand:0, dodge:0, hurt:0, shake:0, airSlash:0, doubled:false, plunge:false });
   player.pos.set(0,0,14); player.yaw=player.pitch=0;
 }
 export function attack(onHit){
-  if(player.cd>0) return;
+  if(player.y>0 && player.doubled && !player.plunge && Math.abs(player.vy)<PLUNGE.apex){
+    player.plunge=true; player.vy=-PLUNGE.speed; sfx('swordswing.mp3'); return;
+  }
+  if(player.cd>0 || player.plunge) return;
+  if(player.y>0) player.airSlash=PLUNGE.window;
   player.cd=PLAYER.cooldown; player.swing=0; player.hand^=1; sfx('swordswing.mp3'); onHit();
 }
-export function jump(){ if(player.y===0) player.vy=PLAYER.jump; }
+export function jump(){
+  if(player.y===0) player.vy=PLAYER.jump;
+  else if(player.airSlash>0 && !player.doubled){ Object.assign(player,{doubled:true,vy:PLAYER.jump,airSlash:0}); }
+}
+export function showBlades(on){ blades.forEach(b=>b.g.visible=on); }
 export function dodge(){ if(player.dodge<=0) player.dodge=PLAYER.dodgeTime; }
 export function hurtPlayer(n){
   if(player.dodge>0 || player.hp<=0) return false;
@@ -35,8 +43,9 @@ export function updatePlayer(dt, input){
   player.pos.clampLength(0,ISLAND_R);
   const p=player.pos;
   if(p.x>CHURCH.min.x && p.x<CHURCH.max.x && p.z<CHURCH.max.z) p.z=CHURCH.max.z;
-  player.vy-=20*dt; player.y=Math.max(0,player.y+player.vy*dt); if(!player.y) player.vy=0;
-  for(const k of ['cd','dodge','hurt','shake']) player[k]=Math.max(0,player[k]-dt);
+  player.vy-=20*dt; player.y=Math.max(0,player.y+player.vy*dt); let landed=false;
+  if(!player.y){ player.vy=0; player.doubled=false; if(player.plunge){ player.plunge=false; player.shake=.35; landed=true; } }
+  for(const k of ['cd','dodge','hurt','shake','airSlash']) player[k]=Math.max(0,player[k]-dt);
   if(!player.hurt && player.hp>0) player.hp=Math.min(PLAYER.hp,player.hp+PLAYER.regen*dt);
 
   const moving=Math.hypot(x,z)>.1 && !player.y;
@@ -53,5 +62,7 @@ export function updatePlayer(dt, input){
     const k=i===player.hand?arc:0;
     g.position.set(side*(.42-.45*k), -.34+.12*k, -.7-.25*k);
     g.rotation.set(.35-1.4*k, side*.15+side*.9*k, -side*1.1*k);
+    if(player.plunge){ g.position.set(side*.1,-.2,-.65); g.rotation.set(-1.5,0,0); }
   });
+  return landed;
 }

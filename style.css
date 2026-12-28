@@ -22,3 +22,7 @@ nav{position:fixed;right:2vw;top:3vh}nav button{border-radius:4px;padding:6px 10
 #menu h1{font-size:44px;letter-spacing:.4em;font-weight:400}#start{border-radius:2px;padding:12px 48px}
 #rotate{display:none;place-items:center;background:#05080f;z-index:9}
 @media (orientation:portrait){#rotate{display:grid}}
+#hotbar{position:fixed;left:50%;bottom:3vh;transform:translateX(-50%);display:flex;gap:10px}
+#hotbar button{border-radius:4px;height:44px;min-width:84px;opacity:.8}
+#hotbar #weapon{min-width:130px}
+#sub{bottom:22vh}
