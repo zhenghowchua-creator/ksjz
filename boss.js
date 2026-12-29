@@ -1,9 +1,11 @@
 import * as THREE from 'three';
-import { BOSS, MOVES } from './config.js';
+import { BOSS, MOVES, ULT } from './config.js';
 import { scene, loadModel, ISLAND_R } from './world.js';
 import { bindRig } from './rig.js';
 import { POSES, blend } from './poses.js';
 import { snowflake, burst } from './fx.js';
+import { sfx } from './audio.js';
+const say=t=>document.getElementById('sub').textContent=t;
 
 const root=new THREE.Group(), body=new THREE.Group(); root.add(body); scene.add(root);
 const temp=new THREE.Mesh(new THREE.CapsuleGeometry(.4,1.1), new THREE.MeshStandardMaterial({color:0x56657a}));
@@ -13,17 +15,28 @@ loadModel('akaza.glb', BOSS.height, m=>{ body.remove(temp); body.add(m); rig=bin
 const aura=snowflake(0x6fd8ff);
 export const boss={ pos:root.position, root };
 export function resetBoss(){
-  Object.assign(boss,{ hp:BOSS.hp, state:'chase', t:.8, move:null, i:0, flinch:0, dead:0, stun:0, slow:0, ulted:false });
+  Object.assign(boss,{ hp:BOSS.hp, state:'chase', t:.8, move:null, i:0, flinch:0, dead:0, stun:0, slow:0, ulted:false, phase:1, phaseTime:0, compassCd:MOVES.compass.first });
   boss.pos.set(0,0,-4); body.rotation.set(0,0,0); body.position.y=0; rig?.setArm(1);
 }
-export function damageBoss(n){ if(boss.hp<=0) return; boss.hp=Math.max(0,boss.hp-n); boss.flinch=.1; }
+export function damageBoss(n){
+  if(boss.hp<=0 || boss.state==='transition') return false;
+  boss.flinch=.1;
+  boss.hp=Math.max(boss.phase===1?BOSS.hp*BOSS.phaseLock:0, boss.hp-n);
+  if(boss.phase===1 && boss.hp<=BOSS.hp*BOSS.phaseLock){ // 锁血，转二阶段
+    Object.assign(boss,{ phase:2, state:'transition', t:BOSS.refillTime, move:null, stun:0 });
+    sfx('akazavoice1.mp3'); say('来战！你可别死了，寿司郎。');
+  }
+  return true;
+}
 export const setArm=k=>rig?.setArm(k);
 export function poseBoss(target,k,stride=0){ // 过场与战斗共用
   blend(cur,target,k); rig?.apply(cur,stride);
   aura.position.set(boss.pos.x,.06,boss.pos.z);
 }
 function pickMove(d){
-  const list=Object.values(MOVES).filter(m=>d<=m.maxDist);
+  const c=MOVES.compass;
+  if(boss.compassCd<=0 && d<=c.maxDist){ boss.compassCd=c.cooldown[boss.phase-1]; return c; }
+  const list=Object.values(MOVES).filter(m=>m!==c && d<=m.maxDist);
   return list[Math.floor(Math.random()*list.length)];
 }
 export function updateBoss(dt, player, hit){
@@ -36,8 +49,17 @@ export function updateBoss(dt, player, hit){
     body.rotation.set(0,0,s*Math.PI/2); body.position.y=s*.2; poseBoss(POSES.rest,k*.3); return;
   }
   boss.flinch=Math.max(0,boss.flinch-dt); body.rotation.x=-boss.flinch*2;
+  if(boss.state==='transition'){
+    boss.t-=dt; boss.hp=Math.min(BOSS.hp,boss.hp+BOSS.hp*(1-BOSS.phaseLock)*dt/BOSS.refillTime);
+    if(Math.random()<dt*5) burst(boss.pos,0x8fe4ff,.6,3);
+    poseBoss(POSES.compass,k*.3);
+    if(boss.t<=0){ say(''); Object.assign(boss,{ hp:BOSS.hp, state:'chase', t:.8, compassCd:MOVES.compass.first }); }
+    return;
+  }
+  if(boss.phase===2) boss.phaseTime+=dt;
+  boss.compassCd-=dt;
   if(boss.stun>0){ boss.stun-=dt; poseBoss(POSES.rest,k); return; }
-  if(boss.slow>0){ boss.slow-=dt; dt*=.5; }
+  if(boss.slow>0){ boss.slow-=dt; dt*=ULT.slowRate; }
   const to=player.pos.clone().sub(boss.pos), d=to.length(); to.normalize();
   const fwd=new THREE.Vector3(Math.sin(root.rotation.y),0,Math.cos(root.rotation.y));
   const step=s=>{ boss.pos.addScaledVector(fwd,Math.min(s*dt,Math.max(0,d-1.3))); boss.pos.clampLength(0,ISLAND_R); };
@@ -49,7 +71,7 @@ export function updateBoss(dt, player, hit){
     const next=boss.t<=0 && player.hp>0 && pickMove(d);
     if(next){ Object.assign(boss,{state:'windup',move:next,t:next.windup,i:0}); burst(boss.pos,next.color,next.windup,next.range); }
   } else if(boss.state==='windup'){
-    pose=POSES[m.windPose]; if(m!==MOVES.heavy) face();
+    pose=POSES[m.windPose]; if(m.approach && d>2.2) step(m.approach); if(m!==MOVES.heavy) face();
     if(boss.t<=0) Object.assign(boss,{state:'strike',t:m.gap});
   } else if(boss.state==='strike'){
     const [from,to2]=m.seq[boss.i], last=boss.i===m.seq.length-1, len=last&&m.seq.length>1?m.gap*2.8:m.gap;

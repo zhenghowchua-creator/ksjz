@@ -17,20 +17,17 @@ addEventListener('pointerdown',()=>{ if(ult.active&&phase==='punch') taps++; },t
 export function updateUlt(dt, player){
   if(arm<1){ arm=Math.min(1,arm+dt/10); setArm(arm); }
   if(!ult.active){
-    if(boss.ulted || boss.hp<=0 || boss.hp>=BOSS.hp*.3) return;
+    if(boss.ulted || boss.hp<=0 || player.hp<=0 || boss.phase!==2 || boss.phaseTime<ULT.delay) return;
     boss.ulted=ult.active=true; taps=0; need=ULT.tapsMin+Math.floor(Math.random()*(ULT.tapsMax-ULT.tapsMin+1));
-    go('heal',5); sfx('akazavoice1.mp3'); say('来战！你可别死了，寿司郎。');
+    const ax=boss.pos.x-player.pos.x, az=boss.pos.z-player.pos.z, l=Math.hypot(ax,az)||1;
+    boss.pos.set(player.pos.x+ax/l*2.4,0,player.pos.z+az/l*2.4); go('appear',5); sfx('akazavoice2.mp3'); say('溃烂的左眼、碎裂的肋骨、');
   }
   t-=dt;
   const dx=boss.pos.x-player.pos.x, dz=boss.pos.z-player.pos.z, d=Math.hypot(dx,dz)||1;
   player.yaw=Math.atan2(-dx,-dz); player.pitch=-.05;
   boss.root.rotation.y=Math.atan2(-dx,-dz);
   const place=r=>boss.pos.set(player.pos.x+dx/d*r,0,player.pos.z+dz/d*r);
-  if(phase==='heal'){
-    boss.hp=Math.min(BOSS.hp,boss.hp+BOSS.hp*.7*dt/5); poseBoss(POSES.compass,dt*6);
-    if(Math.random()<dt*5) burst(boss.pos,0x8fe4ff,.6,3);
-    if(t<=0){ boss.hp=BOSS.hp; place(2.4); go('appear',5); sfx('akazavoice2.mp3'); say('溃烂的左眼、碎裂的肋骨、'); }
-  } else if(phase==='appear'){
+  if(phase==='appear'){
     if(t<2.5) say('受损的内脏。已经无法挽回了。');
     poseBoss(POSES.charge,dt*5);
     if(t<=0){ say(''); zoom(52); go('punch',10); burst(boss.pos,0xbdefff,1.5,4); }
@@ -41,7 +38,7 @@ export function updateUlt(dt, player){
     if(win||t<=0){
       $('taps').textContent=''; zoom(72); player.shake=.8; burst(boss.pos,0xffffff,.6,6); sfx('blood1.mp3');
       $('flash').style.opacity=1; setTimeout(()=>$('flash').style.opacity=0,250);
-      if(win){ arm=.02; setArm(arm); boss.stun=3; boss.slow=13; ult.active=false; say(''); place(2.6); Object.assign(boss,{state:'chase',t:1,move:null}); }
+      if(win){ arm=.02; setArm(arm); boss.stun=ULT.stun; boss.slow=ULT.slowTime; ult.active=false; say(''); place(2.6); Object.assign(boss,{state:'chase',t:1,move:null}); }
       else { player.hp=PLAYER.hp*.01; player.hurt=PLAYER.regenDelay; go('taunt',3); }
     }
   } else {

@@ -34,3 +34,6 @@ nav{position:fixed;right:2vw;top:3vh}nav button{border-radius:4px;padding:6px 10
 #use{display:none;position:fixed;left:50%;top:62%;transform:translateX(-50%);border-radius:2px;padding:10px 24px}
 #modal{display:none;position:fixed;inset:0;place-items:center;background:#05080fdd;z-index:4;font-size:26px;letter-spacing:.3em}
 #taps{position:fixed;top:22vh;width:100%;text-align:center;font-size:28px;color:#bdefff;text-shadow:0 0 12px #3fa9ff;pointer-events:none}
+#red{position:fixed;inset:0;background:#900;opacity:0;pointer-events:none;transition:opacity .6s}
+.bar.thin{height:4px}#stamina{background:#d9b45b}
+#cast{position:fixed;left:40vw;width:20vw;bottom:calc(2vh + 40px)}#cast[hidden]{display:none}#cast i{background:#8fe4a0;width:0}

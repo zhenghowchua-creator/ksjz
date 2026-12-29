@@ -9,7 +9,7 @@ const geo=new THREE.BoxGeometry(.45,.3,.45), mat=new THREE.MeshStandardMaterial(
 export function resetItems(){ bag.packs=bag.cd=bag.cast=0; timer=5; onMap.splice(0).forEach(m=>scene.remove(m)); }
 export function updateItems(dt, player){
   bag.cd=Math.max(0,bag.cd-dt);
-  if(bag.cast>0 && (bag.cast-=dt)<=0) player.hp=Math.min(PLAYER.hp, player.hp+PLAYER.hp*PACK.flat+(PLAYER.hp-player.hp)*PACK.missing);
+  if(bag.cast>0 && (bag.cast-=dt)<=0 && bag.packs--) player.hp=Math.min(PLAYER.hp, player.hp+PLAYER.hp*PACK.flat+(PLAYER.hp-player.hp)*PACK.missing);
   player.healing=Math.max(0,bag.cast);
   if((timer-=dt)<=0 && onMap.length<PACK.maxOnMap){
     timer=PACK.interval;
@@ -18,10 +18,11 @@ export function updateItems(dt, player){
   }
   for(let i=onMap.length-1;i>=0;i--){
     const m=onMap[i]; m.rotation.y+=dt;
-    if(Math.hypot(m.position.x-player.pos.x,m.position.z-player.pos.z)<1.2){ scene.remove(m); onMap.splice(i,1); bag.packs++; }
+    if(Math.hypot(m.position.x-player.pos.x,m.position.z-player.pos.z)<1.2 && bag.packs<PACK.maxCarry){ scene.remove(m); onMap.splice(i,1); bag.packs++; }
   }
 }
 export function usePack(player){
-  if(!bag.packs || bag.cd>0 || player.hp>=PLAYER.hp) return;
-  bag.packs--; bag.cast=player.healing=PACK.castTime; bag.cd=PACK.cooldown;
+  if(!bag.packs || bag.cd>0 || bag.cast>0 || player.hp>=PLAYER.hp) return;
+  bag.cast=player.healing=PACK.castTime; bag.cd=PACK.cooldown;
 }
+export function cancelHeal(player){ bag.cast=player.healing=0; } // 受击打断，不消耗医疗包

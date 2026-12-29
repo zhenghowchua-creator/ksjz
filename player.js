@@ -20,7 +20,7 @@ const blades=[-1,1].map(side=>{
 });
 
 export function resetPlayer(){
-  Object.assign(player,{ hp:PLAYER.hp, vy:0, y:0, cd:0, swing:1, hand:0, dodge:0, hurt:0, shake:0, airSlash:0, dodgeCd:0, healing:0, combo:-1, doubled:false, plunge:false });
+  Object.assign(player,{ hp:PLAYER.hp, vy:0, y:0, cd:0, swing:1, hand:0, dodge:0, hurt:0, shake:0, airSlash:0, dodgeCd:0, healing:0, combo:-1, doubled:false, plunge:false, invuln:0, stamina:PLAYER.stamina, rest:0, fall:0 });
   player.pos.set(0,0,14); player.yaw=player.pitch=0;
 }
 export function attack(onHit){
@@ -37,14 +37,20 @@ export function jump(){
   else if(player.airSlash>0 && !player.doubled){ Object.assign(player,{doubled:true,vy:PLAYER.jump,airSlash:0}); }
 }
 export function showBlades(on){ blades.forEach(b=>b.g.visible=on); }
-export function dodge(){ if(player.dodgeCd<=0){ player.dodge=PLAYER.dodgeTime; player.dodgeCd=PLAYER.dodgeCooldown; } }
+export function dodge(){
+  if(player.dodgeCd>0 || player.stamina<PLAYER.dodgeCost) return;
+  Object.assign(player,{ stamina:player.stamina-PLAYER.dodgeCost, dodge:PLAYER.dodgeTime, invuln:PLAYER.dodgeInvuln,
+    dodgeCd:PLAYER.dodgeTime+PLAYER.dodgeCooldown, rest:PLAYER.dodgeTime+PLAYER.staminaDelay, cd:0 });
+}
 export function hurtPlayer(n){
-  if(player.dodge>0 || player.hp<=0) return false;
+  if(player.invuln>0 || player.hp<=0) return false;
   player.hp=Math.max(0,player.hp-n); player.hurt=PLAYER.regenDelay; player.shake=.3; return true;
 }
 export function updatePlayer(dt, input){
   const s=Math.sin(player.yaw), c=Math.cos(player.yaw);
-  let x=input.x, z=input.y;
+  const dead=player.hp<=0;
+  if(dead){ player.dodge=0; player.fall=Math.min(1,player.fall+dt*1.1); }
+  let x=dead?0:input.x, z=dead?0:input.y;
   if(player.dodge>0 && !x && !z) z=-1;
   const speed=player.dodge>0?PLAYER.dodgeSpeed:PLAYER.speed*(player.healing>0?PACK.slow:1);
   player.pos.x+=(x*c+z*s)*speed*dt; player.pos.z+=(z*c-x*s)*speed*dt;
@@ -53,15 +59,17 @@ export function updatePlayer(dt, input){
   if(p.x>CHURCH.min.x && p.x<CHURCH.max.x && p.z<CHURCH.max.z) p.z=CHURCH.max.z;
   player.vy-=20*dt; player.y=Math.max(0,player.y+player.vy*dt); let landed=false;
   if(!player.y){ player.vy=0; player.doubled=false; if(player.plunge){ player.plunge=false; player.shake=.35; landed=true; } }
-  for(const k of ['cd','dodge','hurt','shake','airSlash','dodgeCd']) player[k]=Math.max(0,player[k]-dt);
-  if(!player.hurt && player.hp>0) player.hp=Math.min(PLAYER.hp,player.hp+PLAYER.regen*dt);
+  for(const k of ['cd','dodge','hurt','shake','airSlash','dodgeCd','invuln','rest']) player[k]=Math.max(0,player[k]-dt);
+  if(!player.hurt && player.hp>0) player.hp=Math.min(PLAYER.hp,player.hp+PLAYER.hp*PLAYER.regenPct*dt);
+  if(!player.rest) player.stamina=Math.min(PLAYER.stamina,player.stamina+PLAYER.staminaRegen*dt);
 
   const moving=Math.hypot(x,z)>.1 && !player.y;
   walk.playbackRate=Math.hypot(x,z)>.85?1.5:1; setLoop(walk,moving);
 
   const jitter=()=>(Math.random()-.5)*player.shake*.4;
-  camera.position.set(p.x+jitter(), 1.65+player.y+jitter(), p.z);
-  camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+  const f=player.fall*player.fall; // 倒地
+  camera.position.set(p.x+jitter(), (1.65+player.y)*(1-f)+.25*f+jitter(), p.z);
+  camera.rotation.set(player.pitch, player.yaw, f*1.25, 'YXZ');
 
   player.swing=Math.min(1,player.swing+dt/.34);
   const t=player.swing, move=SWINGS[Math.max(0,player.combo)];

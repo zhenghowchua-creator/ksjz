@@ -25,3 +25,8 @@ export function updateFx(dt){
     if(k>=1){ scene.remove(f.m); f.m.material.dispose(); list.splice(i,1); }
   }
 }
+const ringGeo=new THREE.RingGeometry(.8,1,48).rotateX(-Math.PI/2);
+export function ringBurst(pos,color,life,size){
+  const m=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+  m.position.set(pos.x,.08,pos.z); scene.add(m); list.push({m,life,size,t:0});
+}
