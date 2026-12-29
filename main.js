@@ -6,13 +6,13 @@ import { sfx, bgm, walk, countdown, setLoop } from './audio.js';
 
 import { gun, fire, updateGun, showGun, resetGun } from './gun.js';
 import { bag, updateItems, usePack, resetItems, cancelHeal } from './items.js';
-import { ringBurst, updateFx } from './fx.js';
+import { updateFx } from './fx.js';
 import { updateFinale, resetFinale } from './finale.js';
 import { ult, updateUlt, resetUlt } from './ultimate.js';
 import { updateCompass } from './compass.js';
 import './church.js';
 import { collide } from './collision.js';
-import { render, sparks, toggleBloom } from './vfx.js';
+import { render, sparks, flameWave, toggleBloom } from './vfx.js';
 import { updateEffects } from './effects.js';
 const $=id=>document.getElementById(id);
 const input={x:0,y:0}, keys=new Set();
@@ -40,7 +40,7 @@ function deal(n){
   if(damageBoss(n)){ popDamage(n); sparks({x:boss.pos.x,y:1.2,z:boss.pos.z},0xff5a4a,14); }
 }
 function plungeImpact(){
-  ringBurst(player.pos,0xffd98a,.45,PLUNGE.radius);
+  flameWave(player.pos,PLUNGE.radius);
   if(Math.hypot(boss.pos.x-player.pos.x,boss.pos.z-player.pos.z)<PLUNGE.radius && boss.hp>0){
     sfx('blood2.mp3'); const n=Math.round((PLAYER.damage+Math.floor(Math.random()*6))*PLUNGE.multiplier);
     if(boss.state!=='transition'){ // 吸血并回体力

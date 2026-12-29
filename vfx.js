@@ -8,7 +8,7 @@ import { scene, camera, renderer } from './world.js';
 
 const composer=new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene,camera));
-composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth/2,innerHeight/2),.75,.45,.82));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth/2,innerHeight/2),.55,.4,.88));
 composer.addPass(new OutputPass());
 addEventListener('resize',()=>composer.setSize(innerWidth,innerHeight));
 let bloom=true;
@@ -26,7 +26,7 @@ const cracks=canvasTex(g=>{ g.strokeStyle='#fff';
   for(let i=0;i<13;i++){ let a=i*.483, x=0, y=0;
     for(let k=1;k<7;k++){ g.lineWidth=(7-k)*.8; g.beginPath(); g.moveTo(x,y); a+=(Math.random()-.5)*.9; x+=Math.cos(a)*20; y+=Math.sin(a)*20; g.lineTo(x,y); g.stroke(); } } });
 const glowMat=(map,color)=>({ map, color, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide });
-export function fistCore(){ const s=new THREE.Sprite(new THREE.SpriteMaterial(glowMat(soft,0x5fd8ff))); s.visible=false; scene.add(s); return s; }
+export function fistCore(){ const s=new THREE.Sprite(new THREE.SpriteMaterial(glowMat(soft,0x1f5f80))); s.visible=false; scene.add(s); return s; }
 function particles(size,blending,opacity=1){
   const N=600, pos=new Float32Array(N*3).fill(-99), col=new Float32Array(N*3), list=[];
   const geo=new THREE.BufferGeometry();
@@ -52,7 +52,7 @@ function particles(size,blending,opacity=1){
     },
   };
 }
-const glow=particles(.05,THREE.AdditiveBlending), rubble=particles(.08,THREE.NormalBlending), mist=particles(.7,THREE.NormalBlending,.22);
+const glow=particles(.05,THREE.AdditiveBlending), rubble=particles(.08,THREE.NormalBlending), mist=particles(.8,THREE.NormalBlending,.28);
 export const sparks=(at,color=0xbdefff,n=30)=>glow.spawn(at,color,n,5,4,9);
 export const crystals=at=>glow.spawn(at,0x8fe4ff,2,1.5,3,-.5);
 export const debris=at=>{ rubble.spawn(at,0x8a7a66,40,6,6,14); rubble.spawn(at,0xb9a58a,30,3,1.5,1); };
@@ -77,13 +77,13 @@ function shock(geo,map,color,at,life,from,to){
   const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial(glowMat(map,color)));
   m.position.copy(at); scene.add(m); shocks.push({m,life,from,to,t:0}); return m;
 }
-export function flash(at,size=1){ shock(plane,soft,0xdff6ff,at,.12,size*.3,size).lookAt(camera.position); }
+export function flash(at,size=1){ shock(plane,soft,0x3a6a80,at,.1,size*.3,size*.7).lookAt(camera.position); }
 export function airShock(at,toward,color){ // 闪光 + 两层错开的气弧
   flash(at,.9);
   for(const [k,life] of [[1,.22],[1.5,.32]]){ const m=shock(plane,swirl,color,at,life,.15,k*.8); m.lookAt(toward.x,at.y,toward.z); m.rotateZ(Math.random()*6); }
 }
 export function crack(at,size){ shock(flat,cracks,0x4fc3ff,new THREE.Vector3(at.x,.06,at.z),.7,size*.7,size); }
-export const smoke=at=>mist.spawn(at,0x1b2233,2,1.4,.8,-.2);
+export const smoke=at=>mist.spawn(at,0xdfe6ee,5,2.6,1,-.2);
 export const flame=at=>{ glow.spawn(at,0xff2a0a,2,.3,1,-1.5); glow.spawn(at,0xff7a1a,1,.2,.8,-1); };
 export function updateVfx(dt){
   glow.update(dt); rubble.update(dt); mist.update(dt);
@@ -99,3 +99,26 @@ export function windWave(from,fx,fz,length,target){ // 拳风：一串向前扩�
     airShock(p,target,0xdff6ff); glow.spawn(p,0xbdefff,8,2.5,1.5,0);
   }
 }
+const flameTex=canvasTex(g=>{ // 火舌
+  const fill=g.createLinearGradient(0,128,0,-128); fill.addColorStop(0,'#fff'); fill.addColorStop(.5,'#fffa'); fill.addColorStop(1,'#fff0');
+  g.fillStyle=fill; g.beginPath(); g.moveTo(-128,128);
+  for(let x=-128;x<128;x+=32) g.quadraticCurveTo(x+4,0,x+20,-50-Math.random()*75), g.quadraticCurveTo(x+22,20,x+32,50);
+  g.lineTo(128,128); g.fill();
+});
+const wall=new THREE.CylinderGeometry(1,1,.3,48,1,true).translate(0,.15,0);
+export function flameWave(at,radius){ // 三层火浪由中心向外扩散
+  const p=new THREE.Vector3(at.x,.05,at.z);
+  [[0xff2a08,.55,1],[0xff6a10,.7,.82],[0xb01000,.85,1.1]].forEach(([color,life,k])=>shock(wall,flameTex,color,p,life,.2,radius*k));
+  for(let i=0;i<70;i++){
+    const a=i/70*6.283, r=radius*(.3+Math.random()*.7);
+    glow.spawn({x:at.x+Math.cos(a)*r,y:.15,z:at.z+Math.sin(a)*r},i%2?0xff3a0a:0xff8a20,3,1,2.5,-1);
+  }
+}
+const fires=[];
+export function bladeFire(group){ // 刀身常驻火焰
+  for(let i=0;i<7;i++){
+    const s=new THREE.Sprite(new THREE.SpriteMaterial({...glowMat(soft,i%2?0xff2a05:0xff6a12),opacity:.65}));
+    s.position.set(0,.02,-.28-i*.085); group.add(s); fires.push(s);
+  }
+}
+export const flickerBlades=()=>fires.forEach(s=>{ s.scale.set(.05+Math.random()*.035,.08+Math.random()*.07,1); s.position.y=.015+Math.random()*.02; });
