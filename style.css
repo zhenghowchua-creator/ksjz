@@ -26,3 +26,11 @@ nav{position:fixed;right:2vw;top:3vh}nav button{border-radius:4px;padding:6px 10
 #hotbar button{border-radius:4px;height:44px;min-width:84px;opacity:.8}
 #hotbar #weapon{min-width:130px}
 #sub{bottom:22vh}
+#hotbar{gap:6px;bottom:2vh}
+#hotbar button{height:30px;min-width:62px;font-size:12px}
+#hotbar #weapon{min-width:88px}
+#cross{position:fixed;left:50%;top:50%;width:18px;height:18px;transform:translate(-50%,-50%);pointer-events:none;background:linear-gradient(#fff,#fff) center/2px 100% no-repeat,linear-gradient(#fff,#fff) center/100% 2px no-repeat;opacity:.8}
+#cross[hidden]{display:none}
+#use{display:none;position:fixed;left:50%;top:62%;transform:translateX(-50%);border-radius:2px;padding:10px 24px}
+#modal{display:none;position:fixed;inset:0;place-items:center;background:#05080fdd;z-index:4;font-size:26px;letter-spacing:.3em}
+#taps{position:fixed;top:22vh;width:100%;text-align:center;font-size:28px;color:#bdefff;text-shadow:0 0 12px #3fa9ff;pointer-events:none}

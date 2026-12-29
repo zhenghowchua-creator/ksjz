@@ -1,61 +1,68 @@
 import * as THREE from 'three';
 import { BOSS, MOVES } from './config.js';
 import { scene, loadModel, ISLAND_R } from './world.js';
+import { bindRig } from './rig.js';
+import { POSES, blend } from './poses.js';
+import { snowflake, burst } from './fx.js';
 
 const root=new THREE.Group(), body=new THREE.Group(); root.add(body); scene.add(root);
 const temp=new THREE.Mesh(new THREE.CapsuleGeometry(.4,1.1), new THREE.MeshStandardMaterial({color:0x56657a}));
-temp.position.y=.95; temp.castShadow=true; body.add(temp);
-let mixer;
-loadModel('akaza.glb', BOSS.height, (m,clips)=>{
-  body.remove(temp); body.add(m);
-  if(clips.length){ mixer=new THREE.AnimationMixer(m); mixer.clipAction(clips[0]).play(); }
-});
-// 冲击波环：蓄力预警与出拳特效共用
-const rings=[];
-export function ring(color, life, size){
-  const m=new THREE.Mesh(new THREE.RingGeometry(.85,1,64).rotateX(-Math.PI/2),
-    new THREE.MeshBasicMaterial({color,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
-  m.position.copy(root.position).y=.05; scene.add(m); rings.push({m,life,size,t:0});
-}
-export const boss={ pos:root.position };
+temp.position.y=.95; body.add(temp);
+let rig, clock=0, cur={...POSES.guard};
+loadModel('akaza.glb', BOSS.height, m=>{ body.remove(temp); body.add(m); rig=bindRig(m,body,BOSS.height); });
+const aura=snowflake(0x6fd8ff);
+export const boss={ pos:root.position, root };
 export function resetBoss(){
-  Object.assign(boss,{ hp:BOSS.hp, state:'chase', t:.8, move:null, left:0, flinch:0, dead:0 });
-  boss.pos.set(0,0,-4); body.scale.setScalar(1);
+  Object.assign(boss,{ hp:BOSS.hp, state:'chase', t:.8, move:null, i:0, flinch:0, dead:0, stun:0, slow:0, ulted:false });
+  boss.pos.set(0,0,-4); body.rotation.set(0,0,0); body.position.y=0; rig?.setArm(1);
 }
-export function damageBoss(n){ if(boss.hp<=0) return; boss.hp=Math.max(0,boss.hp-n); boss.flinch=.12; }
-
+export function damageBoss(n){ if(boss.hp<=0) return; boss.hp=Math.max(0,boss.hp-n); boss.flinch=.1; }
+export const setArm=k=>rig?.setArm(k);
+export function poseBoss(target,k,stride=0){ // 过场与战斗共用
+  blend(cur,target,k); rig?.apply(cur,stride);
+  aura.position.set(boss.pos.x,.06,boss.pos.z);
+}
 function pickMove(d){
   const list=Object.values(MOVES).filter(m=>d<=m.maxDist);
   return list[Math.floor(Math.random()*list.length)];
 }
 export function updateBoss(dt, player, hit){
-  mixer?.update(dt);
-  for(let i=rings.length-1;i>=0;i--){
-    const r=rings[i]; r.t+=dt; const k=r.t/r.life;
-    r.m.scale.setScalar(.3+r.size*k); r.m.material.opacity=1-k;
-    if(k>=1){ scene.remove(r.m); r.m.geometry.dispose(); r.m.material.dispose(); rings.splice(i,1); }
+  clock+=dt;
+  const k=1-Math.exp(-dt*24);
+  aura.visible=boss.hp>0; aura.rotation.y+=dt*.6;
+  aura.scale.setScalar(boss.move===MOVES.compass && boss.state!=='chase'?4:1.7+Math.sin(clock*4)*.12);
+  if(boss.hp<=0){
+    boss.dead+=dt; const s=THREE.MathUtils.smoothstep(boss.dead,0,2.2);
+    body.rotation.set(0,0,s*Math.PI/2); body.position.y=s*.2; poseBoss(POSES.rest,k*.3); return;
   }
-  if(boss.hp<=0){ boss.dead+=dt; body.scale.setScalar(Math.max(0,1-boss.dead/1.5)); return; }
+  boss.flinch=Math.max(0,boss.flinch-dt); body.rotation.x=-boss.flinch*2;
+  if(boss.stun>0){ boss.stun-=dt; poseBoss(POSES.rest,k); return; }
+  if(boss.slow>0){ boss.slow-=dt; dt*=.5; }
   const to=player.pos.clone().sub(boss.pos), d=to.length(); to.normalize();
   const fwd=new THREE.Vector3(Math.sin(root.rotation.y),0,Math.cos(root.rotation.y));
   const step=s=>{ boss.pos.addScaledVector(fwd,Math.min(s*dt,Math.max(0,d-1.3))); boss.pos.clampLength(0,ISLAND_R); };
   const face=()=>root.rotation.y=Math.atan2(to.x,to.z);
-  boss.t-=dt; boss.flinch=Math.max(0,boss.flinch-dt);
-  let lean=0;
+  boss.t-=dt;
+  let pose=POSES.guard, stride=0; const m=boss.move;
   if(boss.state==='chase'){
-    face(); if(d>2) step(BOSS.speed);
-    const m=boss.t<=0 && player.hp>0 && pickMove(d);
-    if(m){ Object.assign(boss,{state:'windup',move:m,t:m.windup}); ring(m.color,m.windup,m.range); }
+    face(); if(d>2){ step(BOSS.speed); stride=Math.sin(clock*11)*.6; }
+    const next=boss.t<=0 && player.hp>0 && pickMove(d);
+    if(next){ Object.assign(boss,{state:'windup',move:next,t:next.windup,i:0}); burst(boss.pos,next.color,next.windup,next.range); }
   } else if(boss.state==='windup'){
-    lean=.3; if(boss.move!==MOVES.heavy) face();   // 重拳在起手时锁定方向
-    if(boss.t<=0) Object.assign(boss,{state:'strike',left:boss.move.hits,t:boss.move.gap});
+    pose=POSES[m.windPose]; if(m!==MOVES.heavy) face();
+    if(boss.t<=0) Object.assign(boss,{state:'strike',t:m.gap});
   } else if(boss.state==='strike'){
-    const m=boss.move; lean=.45; step(m.lunge);
+    const [from,to2]=m.seq[boss.i], last=boss.i===m.seq.length-1, len=last&&m.seq.length>1?m.gap*2.8:m.gap;
+    pose=POSES[boss.t>len*.45?from:to2]; step(m.lunge); if(m!==MOVES.heavy) face();
     if(boss.t<=0){
-      ring(m.color,.35,m.range);
-      if(d<m.range && fwd.dot(to)>.4 && player.y<1.2) hit(m.damage);
-      if(--boss.left>0) boss.t=m.gap; else Object.assign(boss,{state:'recover',t:m.recover});
+      burst(boss.pos,m.color,.35,last?m.range*1.4:m.range*.7);
+      if(d<m.range && fwd.dot(to)>.4 && player.y<1.2) hit(last&&m.finisher?m.finisher:m.damage);
+      if(last) Object.assign(boss,{state:'recover',t:m.recover});
+      else { boss.i++; boss.t=boss.i===m.seq.length-1?m.gap*2.8:m.gap; }
     }
-  } else if(boss.t<=0) Object.assign(boss,{state:'chase',t:.4});
-  body.rotation.set(lean-boss.flinch*3, 0, boss.state==='strike'?(boss.left%2?.15:-.15):0);
+  } else {
+    pose=POSES[m.seq.at(-1)[1]];
+    if(boss.t<=0) Object.assign(boss,{state:'chase',t:.4,move:null});
+  }
+  poseBoss(pose,k,stride);
 }
