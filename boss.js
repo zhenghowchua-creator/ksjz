@@ -16,7 +16,7 @@ const aura=snowflake(0x6fd8ff);
 export const boss={ pos:root.position, root, body,
   eyePos(out,side){ rig?.eye(out,side); return !!rig; } };
 export function resetBoss(){
-  Object.assign(boss,{ hp:BOSS.hp, state:'chase', t:.8, move:null, i:0, flinch:0, dead:0, stun:0, slow:0, ulted:false, phase:1, phaseTime:0, compassCd:MOVES.compass.first });
+  Object.assign(boss,{ hp:BOSS.hp, state:'chase', t:.8, move:null, i:0, flinch:0, dead:0, stun:0, slow:0, ulted:false, phase:1, phaseTime:0, compassCd:MOVES.compass.first, intro:4, turned:0 });
   boss.pos.set(0,0,-4); body.rotation.set(0,0,0); body.position.y=0; rig?.setArm(1);
 }
 export function damageBoss(n){
@@ -42,6 +42,10 @@ function pickMove(d){
 }
 export function updateBoss(dt, player, hit){
   clock+=dt;
+  if(boss.intro>0){ // 登场台词
+    if(boss.intro===4){ sfx('akazavoice1.mp3'); say('来战！你可别死了，寿司郎。'); }
+    if((boss.intro-=dt)<=0) say('');
+  }
   const k=1-Math.exp(-dt*24);
   aura.visible=boss.hp>0; aura.rotation.y+=dt*.6;
   aura.scale.setScalar(boss.state==='compass'?4:1.7+Math.sin(clock*4)*.12);
@@ -72,7 +76,7 @@ export function updateBoss(dt, player, hit){
     face(); if(d>2){ step(BOSS.speed); stride=Math.sin(clock*11)*.6; }
     const next=boss.t<=0 && player.hp>0 && pickMove(d);
     if(next===MOVES.compass) boss.state='compass';
-    else if(next){ Object.assign(boss,{state:'windup',move:next,t:next.windup,i:0}); burst(boss.pos,next.color,next.windup,next.range); }
+    else if(next){ Object.assign(boss,{state:'windup',move:next,t:next.windup,i:0,turned:0}); burst(boss.pos,next.color,next.windup,next.range); }
   } else if(boss.state==='windup'){
     pose=POSES[m.windPose]; if(m.walk && d>1.6){ step(BOSS.speed); stride=Math.sin(clock*11)*.5; } if(m!==MOVES.heavy) face();
     if(boss.t<=0) Object.assign(boss,{state:'strike',t:m.gap});
@@ -80,11 +84,19 @@ export function updateBoss(dt, player, hit){
     const [from,to2]=m.seq[boss.i], last=boss.i===m.seq.length-1, len=last&&m.seq.length>1?m.gap*2.8:m.gap;
     pose=POSES[boss.t>len*.45?from:to2]; if(m.rush){ // 匀速突进，只能缓慢转向
       const a=Math.atan2(to.x,to.z)-root.rotation.y, diff=Math.atan2(Math.sin(a),Math.cos(a));
-      root.rotation.y+=THREE.MathUtils.clamp(diff,-m.turn*dt,m.turn*dt); step(Math.abs(diff)>m.sharpTurn?m.turnSlow:m.rush); // 大幅转向时减速
+      const turn=THREE.MathUtils.clamp(diff,-m.turn*dt,m.turn*dt); root.rotation.y+=turn;
+      boss.turned+=Math.abs(THREE.MathUtils.radToDeg(turn)); // 本次施法累计转向角
+      step(m.slowAt.find(([deg])=>boss.turned>deg)?.[1]??m.rush);
     } else { if(m.walk){ step(BOSS.speed); stride=Math.sin(clock*11)*.4; } else step(m.lunge); if(m!==MOVES.heavy) face(); }
     if(boss.t<=0){
       burst(boss.pos,m.color,.35,last?m.range*1.4:m.range*.7);
-      if(d<m.range && fwd.dot(to)>.4 && player.y<1.2) hit(last&&m.finisher?m.finisher:m.damage);
+      const direct=d<m.range && fwd.dot(to)>.4;
+      if(direct && player.y<1.2) hit(last&&m.finisher?m.finisher:m.damage);
+      else if(m.pathLength && player.y<1.2){ // 拳路上的冲击波：一半伤害
+        const dx=player.pos.x-boss.pos.x, dz=player.pos.z-boss.pos.z, along=dx*fwd.x+dz*fwd.z;
+        if(along>0 && along<m.pathLength && Math.abs(dx*fwd.z-dz*fwd.x)<m.pathWidth) hit(m.damage/2);
+      }
+      if(m.pathLength) for(let r=2;r<=m.pathLength;r+=2) burst(boss.pos.clone().addScaledVector(fwd,r),m.color,.45,1.2);
       if(last) Object.assign(boss,{state:'recover',t:m.recover});
       else {
         boss.i++; boss.t=boss.i===m.seq.length-1?m.gap*2.8:m.gap;

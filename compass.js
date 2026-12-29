@@ -65,7 +65,7 @@ function* meteor(){ // 第三式
 }
 function* fourSides(){ // 第四式
   for(const a of [0,Math.PI,Math.PI/2,-Math.PI/2].sort(()=>Math.random()-.5)){
-    place(a,2.3); burst(boss.pos,0xbdefff,.5,3); yield* hold(.5,'charge');
+    place(a,2.3); burst(boss.pos,0xbdefff,.4,3); yield* hold(.4,'charge');
     yield* hold(.15,'heavy',50); strikeIf(3,35); yield* hold(.2,'heavy');
   }
 }
