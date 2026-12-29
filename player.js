@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { PLAYER, PLUNGE, PACK } from './config.js';
-import { camera, loadModel, ISLAND_R, CHURCH } from './world.js';
+import { camera, loadModel, ISLAND_R, collideChurch } from './world.js';
 import { sfx, walk, setLoop } from './audio.js';
 
 const ZERO=[0,0,0,0,0,0]; // [x,y,z,rx,ry,rz]，左手自动镜像
@@ -58,7 +58,7 @@ export function updatePlayer(dt, input){
   player.pos.x+=(x*c+z*s)*speed*rate*dt; player.pos.z+=(z*c-x*s)*speed*rate*dt;
   player.pos.clampLength(0,ISLAND_R);
   const p=player.pos;
-  if(p.x>CHURCH.min.x && p.x<CHURCH.max.x && p.z<CHURCH.max.z) p.z=CHURCH.max.z;
+  collideChurch(p,.4);
   player.vy-=20*dt; player.y=Math.max(0,player.y+player.vy*dt); let landed=false;
   if(!player.y){ player.vy=0; player.doubled=false; if(player.plunge){ player.plunge=false; player.shake=.35; landed=true; } }
   for(const k of ['cd','dodge','hurt','shake','airSlash','dodgeCd','invuln','rest']) player[k]=Math.max(0,player[k]-dt);

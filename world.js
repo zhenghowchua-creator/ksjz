@@ -71,3 +71,11 @@ export function loadModel(file, size, onLoad, onError){
     onLoad(model, animations);
   }, undefined, ()=>{ console.warn('模型加载失败：'+file); onError?.(); });
 }
+// 玩家与 Boss 共用的教堂碰撞：陷进去时推到最近的、仍在岛内的墙面
+export function collideChurch(p,r){
+  const x0=CHURCH.min.x-r, x1=CHURCH.max.x+r, z0=CHURCH.min.z-r, z1=CHURCH.max.z+r;
+  if(p.x<=x0 || p.x>=x1 || p.z<=z0 || p.z>=z1) return;
+  const exits=[[x0,p.z,p.x-x0],[x1,p.z,x1-p.x],[p.x,z0,p.z-z0],[p.x,z1,z1-p.z]]
+    .filter(([x,z])=>Math.hypot(x,z)<=ISLAND_R).sort((a,b)=>a[2]-b[2]);
+  if(exits.length){ p.x=exits[0][0]; p.z=exits[0][1]; }
+}

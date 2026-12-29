@@ -1,5 +1,5 @@
-import { BOSS, PLAYER, PLUNGE, PACK } from './config.js';
-import { scene, camera, renderer, updateWorld } from './world.js';
+import { BOSS, PLAYER, PLUNGE, PACK, GUN } from './config.js';
+import { scene, camera, renderer, updateWorld, collideChurch } from './world.js';
 import { player, resetPlayer, updatePlayer, attack, jump, dodge, hurtPlayer, showBlades } from './player.js';
 import { boss, resetBoss, updateBoss, damageBoss } from './boss.js';
 import { sfx, bgm, walk, countdown, setLoop } from './audio.js';
@@ -28,7 +28,8 @@ function setWeapon(w){
 function useWeapon(){
   if(player.healing>0 || player.bound) return;
   player.hurt=PLAYER.regenDelay; // 攻击后暂停回血
-  weapon==='blade'?attack(strike):fire();
+  if(weapon==='blade') attack(strike);
+  else if(player.stamina>=GUN.staminaCost && fire()){ player.stamina-=GUN.staminaCost; player.rest=PLAYER.staminaDelay; }
 }
 const heal=()=>{ if(!player.bound) usePack(player); };
 function deal(n){
@@ -38,7 +39,12 @@ function deal(n){
 function plungeImpact(){
   ringBurst(player.pos,0xffd98a,.45,PLUNGE.radius);
   if(Math.hypot(boss.pos.x-player.pos.x,boss.pos.z-player.pos.z)<PLUNGE.radius && boss.hp>0){
-    sfx('blood2.mp3'); deal(Math.round(PLAYER.damage*PLUNGE.multiplier));
+    sfx('blood2.mp3'); const n=Math.round(PLAYER.damage*PLUNGE.multiplier);
+    if(boss.state!=='transition'){ // 吸血并回体力
+      player.hp=Math.min(PLAYER.hp,player.hp+n*PLUNGE.lifesteal);
+      player.stamina=Math.min(PLAYER.stamina,player.stamina+PLUNGE.staminaGain);
+    }
+    deal(n);
   }
 }
 function strike(){
@@ -112,7 +118,7 @@ renderer.setAnimationLoop(now=>{
     $('weapon').textContent=weapon==='blade'?'双刀':`沙鹰 ${gun.reload>0?'装弹中':gun.ammo}`;
     $('pack').textContent=bag.cast>0?`医疗包 ${bag.packs}`:bag.cd>0?`冷却 ${Math.ceil(bag.cd)}`:`医疗包 ${bag.packs}`;
     updateUlt(dt, player); if(!ult.active) updateBoss(dt, player, onBossHit);
-    updateCompass(dt, player, onBossHit, damageBoss); // 反弹伤害不飘数字
+    updateCompass(dt, player, onBossHit, damageBoss); collideChurch(boss.pos,.6); // 反弹伤害不飘数字
     $('boss').style.display=boss.hp>0?'':'none';
     updateWorld(dt); updateFx(dt); updateFinale(dt,player,boss);
     $('dodge').style.opacity=player.dodgeCd>0||player.stamina<PLAYER.dodgeCost?.35:1;

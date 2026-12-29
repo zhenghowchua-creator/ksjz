@@ -22,6 +22,7 @@ export function fire(){
   m.position.copy(camera.position).addScaledVector(dir,.6); scene.add(m);
   bullets.push({m,dir,life:1});
   if(!gun.ammo){ gun.reload=GUN.reload; sfx('reload.mp3'); }
+  return true;
 }
 export function updateGun(dt, boss, onHit){
   gun.cd=Math.max(0,gun.cd-dt); gun.kick=Math.max(0,gun.kick-dt*6);
