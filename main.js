@@ -2,7 +2,7 @@ import { BOSS, PLAYER, PLUNGE, PACK } from './config.js';
 import { scene, camera, renderer, updateWorld } from './world.js';
 import { player, resetPlayer, updatePlayer, attack, jump, dodge, hurtPlayer, showBlades } from './player.js';
 import { boss, resetBoss, updateBoss, damageBoss } from './boss.js';
-import { sfx, bgm, walk, setLoop } from './audio.js';
+import { sfx, bgm, walk, countdown, setLoop } from './audio.js';
 
 import { gun, fire, updateGun, showGun, resetGun } from './gun.js';
 import { bag, updateItems, usePack, resetItems, cancelHeal } from './items.js';
@@ -49,7 +49,7 @@ function strike(){
 }
 function onBossHit(n){
   if(!hurtPlayer(n)) return;
-  cancelHeal(player);
+  cancelHeal(player); sfx('akazapunch.mp3');
   $('flash').style.opacity=1; setTimeout(()=>$('flash').style.opacity=0,150);
   if(player.hp<=0){ sfx('akazavoice3.mp3'); showBlades(false); showGun(false); $('sub').textContent='那种程度的伤，如果是鬼的话，不过是点擦伤罢了。'; end('败北'); }
 }
@@ -63,7 +63,7 @@ function start(){
 }
 function pause(){
   if(!running||over) return;
-  running=false; setLoop(bgm,false); setLoop(walk,false);
+  running=false; setLoop(countdown,false); setLoop(bgm,false); setLoop(walk,false);
   $('start').textContent='继续'; $('menu').style.display='flex';
 }
 const press=(id,fn)=>$(id).addEventListener('pointerdown',()=>running&&!over&&!ult.active&&fn());
@@ -117,7 +117,9 @@ renderer.setAnimationLoop(now=>{
     $('dodge').style.opacity=player.dodgeCd>0||player.stamina<PLAYER.dodgeCost?.35:1;
     $('stamina').style.width=player.stamina/PLAYER.stamina*100+'%';
     $('cast').hidden=!(bag.cast>0); $('cast').firstChild.style.width=(1-bag.cast/PACK.castTime)*100+'%';
-    $('red').style.opacity=player.hp<=0?.5:player.hp<=PLAYER.hp*.18?.16:0;
+    $('red').style.opacity=player.hp<=0?.5:0;
+    $('red').classList.toggle('low', player.hp>0 && player.hp<=PLAYER.hp*.18);
+    $('count').textContent=ult.left>0?Math.ceil(ult.left):''; setLoop(countdown, ult.left>0);
     if(player.hp<=0||boss.hp<=0) setLoop(bgm,false);
     $('hp').style.width=player.hp/PLAYER.hp*100+'%'; $('bossHp').style.width=boss.hp/BOSS.hp*100+'%';
   } else updatePlayer(0,{x:0,y:0});

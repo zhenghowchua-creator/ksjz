@@ -74,14 +74,14 @@ export function updateBoss(dt, player, hit){
     if(next===MOVES.compass) boss.state='compass';
     else if(next){ Object.assign(boss,{state:'windup',move:next,t:next.windup,i:0}); burst(boss.pos,next.color,next.windup,next.range); }
   } else if(boss.state==='windup'){
-    pose=POSES[m.windPose]; if(m!==MOVES.heavy) face();
+    pose=POSES[m.windPose]; if(m.walk && d>1.6){ step(BOSS.speed); stride=Math.sin(clock*11)*.5; } if(m!==MOVES.heavy) face();
     if(boss.t<=0) Object.assign(boss,{state:'strike',t:m.gap});
   } else if(boss.state==='strike'){
     const [from,to2]=m.seq[boss.i], last=boss.i===m.seq.length-1, len=last&&m.seq.length>1?m.gap*2.8:m.gap;
     pose=POSES[boss.t>len*.45?from:to2]; if(m.rush){ // 匀速突进，只能缓慢转向
       const a=Math.atan2(to.x,to.z)-root.rotation.y, diff=Math.atan2(Math.sin(a),Math.cos(a));
-      root.rotation.y+=THREE.MathUtils.clamp(diff,-m.turn*dt,m.turn*dt); step(m.rush);
-    } else { step(m.lunge); if(m!==MOVES.heavy) face(); }
+      root.rotation.y+=THREE.MathUtils.clamp(diff,-m.turn*dt,m.turn*dt); step(Math.abs(diff)>m.sharpTurn?m.turnSlow:m.rush); // 大幅转向时减速
+    } else { if(m.walk){ step(BOSS.speed); stride=Math.sin(clock*11)*.4; } else step(m.lunge); if(m!==MOVES.heavy) face(); }
     if(boss.t<=0){
       burst(boss.pos,m.color,.35,last?m.range*1.4:m.range*.7);
       if(d<m.range && fwd.dot(to)>.4 && player.y<1.2) hit(last&&m.finisher?m.finisher:m.damage);

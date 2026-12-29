@@ -40,3 +40,6 @@ nav{position:fixed;right:2vw;top:3vh}nav button{border-radius:4px;padding:6px 10
 .beat{position:fixed;z-index:3;width:62px;height:62px;margin:-31px;border:3px solid #8fe4ff;border-radius:50%;background:#0b2a44cc;font-size:20px;box-shadow:0 0 18px #3fa9ff}
 .beat.ripple{pointer-events:none;animation:ripple .4s forwards}
 @keyframes ripple{to{transform:scale(1.7);opacity:0;box-shadow:0 0 0 18px #8fe4ff55}}
+#red.low{background:radial-gradient(ellipse at center,transparent 35%,#b0000066 70%,#a00000d9 100%);animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:.4}50%{opacity:1}}
+#count{position:fixed;inset:0;display:grid;place-items:center;font-size:38vh;color:#ffb3b3;opacity:.28;pointer-events:none}

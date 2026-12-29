@@ -7,9 +7,9 @@ export const ULT = { tapsMin:90, tapsMax:100, delay:5, stun:5, slowTime:10, slow
 const g='guard';
 const A=[g,'jab'], B=[g,'straight'], C=['hookBack','hook'], D=['upperBack','upper'], E=['charge','heavy'];
 export const MOVES = {
-  combo:  { maxDist:3, windup:.3, windPose:g, seq:[A,B,C,D], gap:.2, range:2.8, damage:6, recover:.3, lunge:2, color:0x6fd8ff },
-  heavy:  { maxDist:6, windup:1.2, windPose:'charge', seq:[E], gap:.3, range:4.2, damage:40, recover:1.1, lunge:18, color:0xbdefff },
-  flurry: { minDist:5, maxDist:12, windup:.5, windPose:g, seq:[A,B,C,D,A,B,C,E], gap:.22, range:2.9, damage:5, finisher:20, recover:.9, rush:8, turn:1.2, color:0x55c8ff },
+  combo:  { maxDist:3, windup:.3, windPose:g, seq:[A,B,C,D], gap:.2, range:2.8, damage:6, recover:.3, lunge:0, walk:true, color:0x6fd8ff },
+  heavy:  { maxDist:7, windup:.9, windPose:'charge', seq:[E], gap:.3, range:4.2, damage:40, recover:.5, lunge:18, color:0xbdefff },
+  flurry: { maxDist:12, windup:.5, windPose:g, seq:[A,B,C,D,A,B,C,E], gap:.22, range:2.9, damage:5, finisher:20, recover:.9, rush:10, turn:1.2, turnSlow:5.5, sharpTurn:.6, color:0x55c8ff },
   compass:{ maxDist:12, first:30, cooldown:[90,150], windup:0, range:4, color:0x3fa9ff },
 };
 export const PLUNGE = { window:.35, apex:3.5, speed:18, radius:4, multiplier:2.5 };
