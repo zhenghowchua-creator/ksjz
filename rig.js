@@ -22,16 +22,19 @@ export function bindRig(model,root,height){
   }
   const aim=(bone,child,dir)=>turn(bone,Q().setFromUnitVectors(at(child).sub(at(bone)).normalize(),dir.normalize()));
 
-  for(const s of ['L','R']){ // 握拳：手指只需弯一次
-    const knuckle=['B','E'].map(f=>find(`${s}_Finger${f}_1`));
-    if(knuckle.some(x=>!x)) continue;
-    const axis=at(knuckle[1]).sub(at(knuckle[0])).normalize();
-    for(const f of 'ABCDE'){
-      const seg=[1,2,3].map(i=>find(`${s}_Finger${f}_${i}`)); if(seg.some(x=>!x)) continue;
-      const dir=at(seg[1]).sub(at(seg[0])).normalize();
-      const sign=V().crossVectors(axis,dir).y<0?1:-1; // 朝掌心方向
-      seg.forEach(bone=>turn(bone,Q().setFromAxisAngle(axis,sign*(f==='A'?.45:1.35))));
+  for(const s of ['L','R']){ // 握拳：第 1 节是掌骨保持不动，只弯指节；拇指横扣在外侧
+    const f=Object.fromEntries([...'ABCDE'].map(k=>[k,[1,2,3].map(i=>find(`${s}_Finger${k}_${i}`))]));
+    if(Object.values(f).flat().some(x=>!x)) continue;
+    const across=at(f.E[1]).sub(at(f.B[1])).normalize(), fw=at(f.B[1]).sub(at(f.B[0])).normalize();
+    const palm=V().crossVectors(across,fw).normalize();
+    if(at(f.A[2]).sub(at(f.B[0])).dot(palm)<0) palm.negate(); // 掌心朝拇指一侧
+    for(const k of 'BCDE'){
+      const axis=V().crossVectors(at(f[k][2]).sub(at(f[k][1])).normalize(),palm).normalize();
+      turn(f[k][1],Q().setFromAxisAngle(axis,1.45)); turn(f[k][2],Q().setFromAxisAngle(axis,1.75));
     }
+    const d=(x,y,z)=>V().addScaledVector(fw,x).addScaledVector(palm,y).addScaledVector(across,z).normalize();
+    aim(f.A[0],f.A[1],d(.75,.25,-.35)); aim(f.A[1],f.A[2],d(.7,.3,.5));
+    turn(f.A[2],Q().setFromAxisAngle(V().crossVectors(d(.7,.3,.5),d(.3,.1,.9)).normalize(),.7));
   }
   return {
     apply(p,stride=0){

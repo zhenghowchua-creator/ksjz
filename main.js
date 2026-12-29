@@ -10,6 +10,7 @@ import { ringBurst, updateFx } from './fx.js';
 import { updateFinale, resetFinale } from './finale.js';
 import { ult, updateUlt, resetUlt } from './ultimate.js';
 import { updateCompass } from './compass.js';
+import './church.js';
 const $=id=>document.getElementById(id);
 const input={x:0,y:0}, keys=new Set();
 let running=false, over=true, stickId=null, lookId=null, last={};

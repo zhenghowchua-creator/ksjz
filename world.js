@@ -48,16 +48,7 @@ for(const x of [-7.5,7.5]){
 }
 mesh(new THREE.BoxGeometry(3.4,5,.3), 0x3b2314, 0,2.5,-15.4);
 mesh(new THREE.TorusGeometry(1.5,.18,8,40), 0xd9b45b, 0,8,-15.4);
-const placeholder=scene.children.slice(firstChurchPart);
-const CHURCH_URLS=['church1.glb','https://github.com/zhenghowchua-creator/ksjz/releases/download/v1.0/church1.glb'];
-function loadChurch([url,...rest]){
-  if(!url) return;
-  loadModel(url,18,model=>{
-    const box=new THREE.Box3().setFromObject(model), size=box.getSize(new THREE.Vector3());
-    const church=new THREE.Group(); church.add(model); church.position.z=-15.4-size.z/2; scene.add(church);
-    scene.remove(...placeholder); CHURCH.setFromObject(church);
-  }, ()=>loadChurch(rest));
-}
+export const churchPlaceholder=scene.children.slice(firstChurchPart);
 // 庭院石柱
 for(let i=0;i<14;i++){
   const a=i/14*Math.PI*2; if(Math.sin(a)<-.7) continue;
@@ -80,4 +71,3 @@ export function loadModel(file, size, onLoad, onError){
     onLoad(model, animations);
   }, undefined, ()=>{ console.warn('模型加载失败：'+file); onError?.(); });
 }
-loadChurch(CHURCH_URLS);
