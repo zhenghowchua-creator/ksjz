@@ -22,12 +22,14 @@ export function bindRig(model,root,height){
   }
   const aim=(bone,child,dir)=>turn(bone,Q().setFromUnitVectors(at(child).sub(at(bone)).normalize(),dir.normalize()));
 
+  const hands={L:[],R:[]}; // [骨头, 张开, 握拳]
   for(const s of ['L','R']){ // 握拳：第 1 节是掌骨保持不动，只弯指节；拇指横扣在外侧
     const f=Object.fromEntries([...'ABCDE'].map(k=>[k,[1,2,3].map(i=>find(`${s}_Finger${k}_${i}`))]));
     if(Object.values(f).flat().some(x=>!x)) continue;
     const across=at(f.E[1]).sub(at(f.B[1])).normalize(), fw=at(f.B[1]).sub(at(f.B[0])).normalize();
     const palm=V().crossVectors(across,fw).normalize();
     if(at(f.A[2]).sub(at(f.B[0])).dot(palm)<0) palm.negate(); // 掌心朝拇指一侧
+    hands[s]=Object.values(f).flat().map(o=>[o,o.quaternion.clone()]);
     for(const k of 'BCDE'){
       const axis=V().crossVectors(at(f[k][2]).sub(at(f[k][1])).normalize(),palm).normalize();
       turn(f[k][1],Q().setFromAxisAngle(axis,1.45)); turn(f[k][2],Q().setFromAxisAngle(axis,1.75));
@@ -36,9 +38,11 @@ export function bindRig(model,root,height){
     aim(f.A[0],f.A[1],d(.75,.25,-.35)); aim(f.A[1],f.A[2],d(.7,.3,.5));
     turn(f.A[2],Q().setFromAxisAngle(V().crossVectors(d(.7,.3,.5),d(.3,.1,.9)).normalize(),.7));
   }
+  for(const list of Object.values(hands)) list.forEach(h=>h.push(h[0].quaternion.clone()));
   return {
     limbs:[[b.foreL,b.handL],[b.foreR,b.handR],[b.calfL,b.footL],[b.calfR,b.footR]],
     apply(p){
+      for(const s of ['L','R']) hands[s].forEach(([o,open,fist])=>o.quaternion.copy(p['o'+s]>.5?open:fist)); // 手刀时张开
       rest.forEach(([o,q])=>o.quaternion.copy(q)); b.hips.position.copy(hipsHome); root.updateWorldMatrix(true,true);
       const drop=at(b.hips); drop.y-=p.crouch*height; b.hips.position.copy(b.hips.parent.worldToLocal(root.localToWorld(drop))); b.hips.updateWorldMatrix(false,true);
       b.spine.forEach(s=>turn(s,Q().setFromEuler(new THREE.Euler(p.lean/3,p.twist/3,0,'YXZ'))));

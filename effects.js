@@ -2,22 +2,32 @@
 import * as THREE from 'three';
 import { boss, limbs } from './boss.js';
 import { bladeGroups, player } from './player.js';
-import { trail, crystals, updateVfx } from './vfx.js';
+import { trail, crystals, updateVfx, fistCore, sparks, smoke, flame } from './vfx.js';
 
 const boneTrails=[0,1,2,3].map(()=>({ draw:trail(0x3fa9ff), prev:new THREE.Vector3() }));
-const bladeTrails=[trail(0xffd9a0),trail(0xffd9a0)];
+const bladeTrails=[trail(0xff2a10),trail(0xff2a10)];
+const cores=[fistCore(),fistCore()];
 const a=new THREE.Vector3(), b=new THREE.Vector3();
 export function updateEffects(dt){
   limbs().forEach(([base,tip],i)=>{
     const t=boneTrails[i]; base.getWorldPosition(a); tip.getWorldPosition(b);
     const speed=b.distanceTo(t.prev)/Math.max(dt,.001); t.prev.copy(b);
-    t.draw(a,b,boss.hp>0 && speed>4 && speed<60 ? Math.min(1,(speed-4)/8):0); // 只有快速挥动才出残影
+    const power=boss.hp>0 && speed>4 && speed<60 ? Math.min(1,(speed-4)/8):0; // 只有快速挥动才出残影
+    t.draw(a,b,power);
+    if(i<2){ // 拳劲核心与能量碎屑
+      const core=cores[i]; core.visible=boss.hp>0 && (power>0 || boss.state==='windup');
+      core.position.copy(b); core.scale.setScalar(.28+power*.35+Math.random()*.06);
+      if(power>.5) sparks(b,0x6fd8ff,2);
+    }
   });
   bladeGroups.forEach((g,i)=>{
     g.updateWorldMatrix(true,false);
     g.localToWorld(a.set(0,0,-.35)); g.localToWorld(b.set(0,0,-.85));
-    bladeTrails[i](a,b,g.visible && player.swing>.2 && player.swing<.75 ? .5:0);
+    const swinging=g.visible && player.swing>.2 && player.swing<.75;
+    bladeTrails[i](a,b,swinging?.7:0);
+    if(swinging) flame(a.lerp(b,Math.random()));
   });
+  if(boss.stance) smoke(a.set(boss.pos.x,.4,boss.pos.z));
   if(boss.state==='compass') crystals(a.set(boss.pos.x+(Math.random()-.5)*5,.1,boss.pos.z+(Math.random()-.5)*5));
   updateVfx(dt);
 }

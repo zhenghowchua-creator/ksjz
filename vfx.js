@@ -15,11 +15,23 @@ let bloom=true;
 export const toggleBloom=()=>bloom=!bloom;
 export const render=()=>bloom?composer.render():renderer.render(scene,camera);
 
-function particles(size,blending){
+function canvasTex(draw){
+  const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d'); g.translate(128,128); draw(g);
+  return new THREE.CanvasTexture(c);
+}
+const soft=canvasTex(g=>{ const r=g.createRadialGradient(0,0,0,0,0,128); r.addColorStop(0,'#fff'); r.addColorStop(.35,'#fff9'); r.addColorStop(1,'#fff0'); g.fillStyle=r; g.fillRect(-128,-128,256,256); });
+const swirl=canvasTex(g=>{ g.strokeStyle='#fff'; g.lineCap='round'; // 断开的层叠气弧，不是整圆
+  for(let i=0;i<14;i++){ const a=Math.random()*6.28; g.lineWidth=1+Math.random()*4; g.beginPath(); g.arc(0,0,45+Math.random()*75,a,a+.5+Math.random()); g.stroke(); } });
+const cracks=canvasTex(g=>{ g.strokeStyle='#fff';
+  for(let i=0;i<13;i++){ let a=i*.483, x=0, y=0;
+    for(let k=1;k<7;k++){ g.lineWidth=(7-k)*.8; g.beginPath(); g.moveTo(x,y); a+=(Math.random()-.5)*.9; x+=Math.cos(a)*20; y+=Math.sin(a)*20; g.lineTo(x,y); g.stroke(); } } });
+const glowMat=(map,color)=>({ map, color, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide });
+export function fistCore(){ const s=new THREE.Sprite(new THREE.SpriteMaterial(glowMat(soft,0x5fd8ff))); s.visible=false; scene.add(s); return s; }
+function particles(size,blending,opacity=1){
   const N=600, pos=new Float32Array(N*3).fill(-99), col=new Float32Array(N*3), list=[];
   const geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.BufferAttribute(pos,3)); geo.setAttribute('color',new THREE.BufferAttribute(col,3));
-  const pts=new THREE.Points(geo,new THREE.PointsMaterial({size,vertexColors:true,blending,depthWrite:false,transparent:true}));
+  const pts=new THREE.Points(geo,new THREE.PointsMaterial({size,vertexColors:true,blending,depthWrite:false,transparent:true,opacity,map:soft}));
   pts.frustumCulled=false; scene.add(pts); let next=0;
   return {
     spawn(at,color,count,speed,up,gravity){
@@ -40,7 +52,7 @@ function particles(size,blending){
     },
   };
 }
-const glow=particles(.035,THREE.AdditiveBlending), rubble=particles(.06,THREE.NormalBlending);
+const glow=particles(.05,THREE.AdditiveBlending), rubble=particles(.08,THREE.NormalBlending), mist=particles(.7,THREE.NormalBlending,.22);
 export const sparks=(at,color=0xbdefff,n=30)=>glow.spawn(at,color,n,5,4,9);
 export const crystals=at=>glow.spawn(at,0x8fe4ff,2,1.5,3,-.5);
 export const debris=at=>{ rubble.spawn(at,0x8a7a66,40,6,6,14); rubble.spawn(at,0xb9a58a,30,3,1.5,1); };
@@ -60,16 +72,24 @@ export function trail(color){
     geo.attributes.position.needsUpdate=geo.attributes.color.needsUpdate=true;
   };
 }
-const rings=[], ringGeo=new THREE.RingGeometry(.7,1,40);
-export function airShock(at,toward,color){ // 拳压气环
-  const m=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
-  m.position.copy(at); m.lookAt(toward.x,at.y,toward.z); scene.add(m); rings.push({m,t:0});
+const shocks=[], plane=new THREE.PlaneGeometry(2,2), flat=plane.clone().rotateX(-Math.PI/2);
+function shock(geo,map,color,at,life,from,to){
+  const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial(glowMat(map,color)));
+  m.position.copy(at); scene.add(m); shocks.push({m,life,from,to,t:0}); return m;
 }
+export function flash(at,size=1){ shock(plane,soft,0xdff6ff,at,.12,size*.3,size).lookAt(camera.position); }
+export function airShock(at,toward,color){ // 闪光 + 两层错开的气弧
+  flash(at,.9);
+  for(const [k,life] of [[1,.22],[1.5,.32]]){ const m=shock(plane,swirl,color,at,life,.15,k*.8); m.lookAt(toward.x,at.y,toward.z); m.rotateZ(Math.random()*6); }
+}
+export function crack(at,size){ shock(flat,cracks,0x4fc3ff,new THREE.Vector3(at.x,.06,at.z),.7,size*.7,size); }
+export const smoke=at=>mist.spawn(at,0x1b2233,2,1.4,.8,-.2);
+export const flame=at=>{ glow.spawn(at,0xff2a0a,2,.3,1,-1.5); glow.spawn(at,0xff7a1a,1,.2,.8,-1); };
 export function updateVfx(dt){
-  glow.update(dt); rubble.update(dt);
-  for(let i=rings.length-1;i>=0;i--){
-    const r=rings[i]; r.t+=dt/.25; r.m.scale.setScalar(.15+r.t*.8); r.m.material.opacity=1-r.t;
-    if(r.t>=1){ scene.remove(r.m); r.m.material.dispose(); rings.splice(i,1); }
+  glow.update(dt); rubble.update(dt); mist.update(dt);
+  for(let i=shocks.length-1;i>=0;i--){
+    const s=shocks[i]; s.t+=dt/s.life; s.m.scale.setScalar(s.from+(s.to-s.from)*Math.min(1,s.t)); s.m.material.opacity=1-s.t*s.t;
+    if(s.t>=1){ scene.remove(s.m); s.m.material.dispose(); shocks.splice(i,1); }
   }
 }
 export function gust(at,color){ glow.spawn({x:at.x,y:.15,z:at.z},color,14,3,1,1); }

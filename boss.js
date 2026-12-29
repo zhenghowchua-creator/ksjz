@@ -5,7 +5,7 @@ import { bindRig } from './rig.js';
 import { POSES, blend, gait } from './poses.js';
 import { snowflake, redFlake } from './fx.js';
 import { visible, waypoint } from './nav.js';
-import { airShock, debris, gust, windWave } from './vfx.js';
+import { crack, airShock, debris, gust, windWave } from './vfx.js';
 import { sfx } from './audio.js';
 const say=t=>document.getElementById('sub').textContent=t;
 
@@ -52,6 +52,7 @@ export function punchImpact(m,damage,player,hit){ // 正面命中全额，拳路
     else if(m.pathLength && along>0 && along<m.pathLength && Math.abs(dx*fz-dz*fx)<m.pathWidth) hit(damage/2);
   }
   airShock(new THREE.Vector3(boss.pos.x+fx*.9,1.3,boss.pos.z+fz*.9),player.pos,m.color);
+  if(m.pathLength) crack({x:boss.pos.x+fx*2,z:boss.pos.z+fz*2},3);
   if(m.pathLength) debris(new THREE.Vector3(boss.pos.x+fx*2,.1,boss.pos.z+fz*2));
   if(m.pathLength) windWave(boss.pos,fx,fz,m.pathLength,player.pos);
 }
@@ -66,7 +67,8 @@ export function updateBoss(dt, player, hit){
   }
   const k=1-Math.exp(-dt*24);
   const form=boss.hp>0 && boss.state==='compass'; // 只有罗针形态才有雪花
-  aura.visible=form && !boss.stance; stanceAura.visible=form && boss.stance;
+  const dark=boss.stance>1 && boss.stance<2.2; // 架势：蓝 → 黑红 → 蓝
+  aura.visible=form && !dark; stanceAura.visible=form && dark;
   stanceAura.position.set(boss.pos.x,.07,boss.pos.z); stanceAura.rotation.y-=dt*.8; stanceAura.scale.setScalar(4); aura.rotation.y+=dt*.6;
   aura.scale.setScalar(4);
   if(boss.hp<=0){

@@ -4,8 +4,8 @@ import { MOVES, RASEN } from './config.js';
 import { scene } from './world.js';
 import { boss, poseBoss, punchImpact } from './boss.js';
 import { POSES } from './poses.js';
-import { burst, ringBurst, marker } from './fx.js';
-import { debris, sparks } from './vfx.js';
+import { burst, marker } from './fx.js';
+import { crack, debris, sparks } from './vfx.js';
 import { sfx } from './audio.js';
 
 let gen=null, ctx, warn=null;
@@ -51,12 +51,12 @@ function* skyKick(){ // 第二式
   Object.assign(p,{ slow:1, noDodge:false });
 }
 function* meteor(){ // 第三式
-  yield* hold(.8,'crouch'); ringBurst(boss.pos,0xc9a06a,.6,5); ctx.player.shake=.4;
+  yield* hold(.8,'crouch'); crack(boss.pos,5); ctx.player.shake=.4;
   const from=boss.pos.clone(); warn=marker(P(),RASEN.slamRadius);
   const track=(k,y)=>{ warn.position.set(P().x,.07,P().z); boss.pos.lerpVectors(from,P(),k); boss.pos.y=y; face(); pose('slam'); };
   yield* during(.35,k=>track(k,Math.sin(k*Math.PI/2)*2));
   yield* during(.45,k=>track(1,2*(1-k*k*k)));
-  scene.remove(warn); warn=null; sfx('rockbroke.mp3'); ringBurst(P(),0xbdefff,.6,RASEN.slamRadius); burst(P(),0x3fa9ff,.8,RASEN.slamRadius);
+  scene.remove(warn); warn=null; sfx('rockbroke.mp3'); crack(P(),5);
   ctx.player.shake=.6; debris(P()); sparks({x:P().x,y:.3,z:P().z},0x8fe4ff,60); ctx.hit(60); // 锁定必中，只有闪避无敌能躲开
   place(0,1.6);
 }
@@ -91,7 +91,7 @@ function* finale(){ // 第五式：音游格挡
   } finally { beats.forEach(b=>b.el.remove()); Object.assign(p,{ bound:false, noDodge:false }); }
 }
 function* sequence(){
-  boss.stance=true; yield* hold(RASEN.stance,'compass',6); boss.stance=false;
+  yield* during(RASEN.stance,k=>{ boss.stance=Math.max(.001,k*RASEN.stance); pose('compass',6); }); boss.stance=0;
   const forms=boss.phase===1?[barrage,skyKick,fourSides]:[barrage,skyKick,meteor,fourSides];
   for(const form of forms.sort(()=>Math.random()-.5)){ yield* form(); yield* hold(.4,'guard'); }
   if(boss.phase===2) yield* finale();
