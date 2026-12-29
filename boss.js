@@ -13,8 +13,7 @@ temp.position.y=.95; body.add(temp);
 let rig, clock=0, cur={...POSES.guard};
 loadModel('akaza.glb', BOSS.height, m=>{ body.remove(temp); body.add(m); rig=bindRig(m,body,BOSS.height); });
 const aura=snowflake(0x6fd8ff);
-export const boss={ pos:root.position, root, body,
-  eyePos(out,side){ rig?.eye(out,side); return !!rig; } };
+export const boss={ pos:root.position, root, body };
 export function resetBoss(){
   Object.assign(boss,{ hp:BOSS.hp, state:'chase', t:.8, move:null, i:0, flinch:0, dead:0, stun:0, slow:0, ulted:false, phase:1, phaseTime:0, compassCd:MOVES.compass.first, intro:4, turned:0 });
   boss.pos.set(0,0,-4); body.rotation.set(0,0,0); body.position.y=0; rig?.setArm(1);
@@ -27,6 +26,7 @@ export function damageBoss(n){
     Object.assign(boss,{ phase:2, state:'transition', t:BOSS.refillTime, move:null, stun:0 });
     sfx('akazavoice1.mp3'); say('来战！你可别死了，寿司郎。');
   }
+  if(boss.hp<=0) sfx('akazadead.aac');
   return true;
 }
 export const setArm=k=>rig?.setArm(k);

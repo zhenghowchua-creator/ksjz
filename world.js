@@ -38,6 +38,7 @@ export const ISLAND_R = 28;
 mesh(new THREE.CylinderGeometry(ISLAND_R+2,ISLAND_R-3,4,64), 0xffffff, 0,-2,0, floor);
 mesh(new THREE.PlaneGeometry(600,600).rotateX(-Math.PI/2), 0x0d3550, 0,-2.5,0).material.roughness=.25;
 // 大教堂
+const firstChurchPart=scene.children.length;
 export const CHURCH = new THREE.Box3(new THREE.Vector3(-9,0,-27), new THREE.Vector3(9,20,-15));
 mesh(new THREE.BoxGeometry(12,11,11), 0xffffff, 0,5.5,-21, wall);
 mesh(new THREE.ConeGeometry(9,6,4).rotateY(Math.PI/4), 0x26344d, 0,14,-21);
@@ -47,6 +48,16 @@ for(const x of [-7.5,7.5]){
 }
 mesh(new THREE.BoxGeometry(3.4,5,.3), 0x3b2314, 0,2.5,-15.4);
 mesh(new THREE.TorusGeometry(1.5,.18,8,40), 0xd9b45b, 0,8,-15.4);
+const placeholder=scene.children.slice(firstChurchPart);
+const CHURCH_URLS=['church1.glb','https://github.com/zhenghowchua-creator/ksjz/releases/download/v1.0/church1.glb'];
+function loadChurch([url,...rest]){
+  if(!url) return;
+  loadModel(url,18,model=>{
+    const box=new THREE.Box3().setFromObject(model), size=box.getSize(new THREE.Vector3());
+    const church=new THREE.Group(); church.add(model); church.position.z=-15.4-size.z/2; scene.add(church);
+    scene.remove(...placeholder); CHURCH.setFromObject(church);
+  }, ()=>loadChurch(rest));
+}
 // 庭院石柱
 for(let i=0;i<14;i++){
   const a=i/14*Math.PI*2; if(Math.sin(a)<-.7) continue;
@@ -59,13 +70,14 @@ const dust=new THREE.Points(new THREE.BufferGeometry().setAttribute('position',n
 scene.add(dust);
 export function updateWorld(dt){ dust.rotation.y+=dt*.02; }
 
-export function loadModel(file, size, onLoad){
-  new GLTFLoader().load(ASSET(file), ({scene:model, animations})=>{
+export function loadModel(file, size, onLoad, onError){
+  new GLTFLoader().load(file.startsWith('http')?file:ASSET(file), ({scene:model, animations})=>{
     const box=new THREE.Box3().setFromObject(model), dim=box.getSize(new THREE.Vector3());
     model.scale.setScalar(size/Math.max(dim.x,dim.y,dim.z));
     box.setFromObject(model); const c=box.getCenter(new THREE.Vector3());
     model.position.set(-c.x,-box.min.y,-c.z);
     model.traverse(o=>{ if(o.isMesh) o.castShadow=o.receiveShadow=true; });
     onLoad(model, animations);
-  }, undefined, ()=>console.warn('缺少模型，使用占位体：'+file));
+  }, undefined, ()=>{ console.warn('模型加载失败：'+file); onError?.(); });
 }
+loadChurch(CHURCH_URLS);

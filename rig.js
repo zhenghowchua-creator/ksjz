@@ -22,6 +22,17 @@ export function bindRig(model,root,height){
   }
   const aim=(bone,child,dir)=>turn(bone,Q().setFromUnitVectors(at(child).sub(at(bone)).normalize(),dir.normalize()));
 
+  for(const s of ['L','R']){ // 握拳：手指只需弯一次
+    const knuckle=['B','E'].map(f=>find(`${s}_Finger${f}_1`));
+    if(knuckle.some(x=>!x)) continue;
+    const axis=at(knuckle[1]).sub(at(knuckle[0])).normalize();
+    for(const f of 'ABCDE'){
+      const seg=[1,2,3].map(i=>find(`${s}_Finger${f}_${i}`)); if(seg.some(x=>!x)) continue;
+      const dir=at(seg[1]).sub(at(seg[0])).normalize();
+      const sign=V().crossVectors(axis,dir).y<0?1:-1; // 朝掌心方向
+      seg.forEach(bone=>turn(bone,Q().setFromAxisAngle(axis,sign*(f==='A'?.45:1.35))));
+    }
+  }
   return {
     apply(p,stride=0){
       rest.forEach(([o,q])=>o.quaternion.copy(q)); b.hips.position.copy(hipsHome); root.updateWorldMatrix(true,true);
@@ -37,7 +48,6 @@ export function bindRig(model,root,height){
         aim(b['calf'+s],b['foot'+s],V().fromArray(p[S]).applyQuaternion(swing));
       }
     },
-    eye(out,side){ root.localToWorld(out.copy(at(b.head)).add(V().set(side*.035,-.13,.11))); },
     setArm(k){ b.foreR.scale.copy(foreScale).multiplyScalar(Math.max(.02,k)); }, // 断臂与再生
   };
 }

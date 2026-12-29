@@ -15,4 +15,4 @@ export const MOVES = {
 export const PLUNGE = { window:.35, apex:3.5, speed:18, radius:4, multiplier:2.5 };
 export const GUN = { damage:20, mag:10, cooldown:.26, reload:1.6, bulletSpeed:60, modelTurn:Math.PI };
 export const PACK = { interval:15, maxOnMap:2, maxCarry:5, flat:.15, missing:.2, cooldown:3, castTime:2, slow:.65 };
-export const RASEN = { stance:3, slamRadius:6, beats:24, beatGap:.45, beatLife:1 };
+export const RASEN = { stance:3, slamRadius:6, beats:48, beatGap:.45, beatLife:1 };

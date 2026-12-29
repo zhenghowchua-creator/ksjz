@@ -7,10 +7,6 @@ import { POSES } from './poses.js';
 import { burst, ringBurst, marker } from './fx.js';
 import { sfx } from './audio.js';
 
-const eyes=[-1,1].map(()=>{
-  const m=new THREE.Mesh(new THREE.SphereGeometry(.018,8,8), new THREE.MeshBasicMaterial({color:0x8fe4ff}));
-  m.visible=false; scene.add(m); return m;
-});
 let gen=null, ctx, warn=null;
 const P=()=>ctx.player.pos;
 const dist=()=>Math.hypot(boss.pos.x-P().x, boss.pos.z-P().z);
@@ -29,7 +25,7 @@ function* barrage(){ // 第一式：边逼近边连拳
   place(.65,3.2); yield* hold(.3,'charge');
   for(let i=0;i<10;i++){
     yield* during(.25,()=>{
-      face(); if(dist()>1.3) boss.pos.addScaledVector(P().clone().sub(boss.pos).setY(0).normalize(),5*ctx.dt);
+      face(); if(dist()>1.3) boss.pos.addScaledVector(P().clone().sub(boss.pos).setY(0).normalize(),8*ctx.dt);
       pose(i%2?'jab':'straight',40);
     });
     strikeIf(2.4,3);
@@ -86,7 +82,7 @@ function* finale(){ // 第五式：音游格挡
         const b=beats[i]; b.life-=ctx.dt;
         if(!b.ok && b.life>0) continue;
         beats.splice(i,1);
-        if(b.ok){ sfx('swordparry.mp3'); ctx.counter(10); b.el.classList.add('ripple'); b.el.onanimationend=()=>b.el.remove(); }
+        if(b.ok){ sfx('swordparry.mp3'); ctx.counter(6); b.el.classList.add('ripple'); b.el.onanimationend=()=>b.el.remove(); }
         else { b.el.remove(); ctx.hit(6); }
       }
       yield;
@@ -103,7 +99,7 @@ function cleanup(){
   gen.return(); gen=null;
   if(warn){ scene.remove(warn); warn=null; }
   Object.assign(ctx.player,{ slow:1, noDodge:false, bound:false });
-  boss.pos.y=0; boss.body.rotation.x=0; eyes.forEach(e=>e.visible=false);
+  boss.pos.y=0; boss.body.rotation.x=0;
 }
 export function updateCompass(dt, player, hit, counter){
   if(boss.state!=='compass' || boss.hp<=0 || player.hp<=0){
@@ -114,5 +110,4 @@ export function updateCompass(dt, player, hit, counter){
   ctx={dt,player,hit,counter};
   gen??=sequence();
   if(gen.next().done){ cleanup(); Object.assign(boss,{state:'chase',t:1}); return; }
-  eyes.forEach((e,i)=>e.visible=boss.eyePos(e.position,i?1:-1));
 }
