@@ -37,18 +37,17 @@ export function bindRig(model,root,height){
     turn(f.A[2],Q().setFromAxisAngle(V().crossVectors(d(.7,.3,.5),d(.3,.1,.9)).normalize(),.7));
   }
   return {
-    apply(p,stride=0){
+    apply(p){
       rest.forEach(([o,q])=>o.quaternion.copy(q)); b.hips.position.copy(hipsHome); root.updateWorldMatrix(true,true);
       const drop=at(b.hips); drop.y-=p.crouch*height; b.hips.position.copy(b.hips.parent.worldToLocal(root.localToWorld(drop))); b.hips.updateWorldMatrix(false,true);
       b.spine.forEach(s=>turn(s,Q().setFromEuler(new THREE.Euler(p.lean/3,p.twist/3,0,'YXZ'))));
       turn(b.neck,Q().setFromEuler(new THREE.Euler(-p.lean*.6,-p.twist*.8,0)));
       const body=Q().setFromEuler(new THREE.Euler(p.lean*.4,p.twist,0,'YXZ'));
-      for(const [s,A,F,L,S,sign] of [['L','aL','fL','lL','sL',1],['R','aR','fR','lR','sR',-1]]){
+      for(const [s,A,F,L,S] of [['L','aL','fL','lL','sL'],['R','aR','fR','lR','sR']]){
         aim(b['upper'+s],b['fore'+s],V().fromArray(p[A]).applyQuaternion(body));
         aim(b['fore'+s],b['hand'+s],V().fromArray(p[F]).applyQuaternion(body));
-        const swing=Q().setFromAxisAngle(V().set(1,0,0),stride*sign);
-        aim(b['thigh'+s],b['calf'+s],V().fromArray(p[L]).applyQuaternion(swing));
-        aim(b['calf'+s],b['foot'+s],V().fromArray(p[S]).applyQuaternion(swing));
+        aim(b['thigh'+s],b['calf'+s],V().fromArray(p[L]));
+        aim(b['calf'+s],b['foot'+s],V().fromArray(p[S]));
       }
     },
     setArm(k){ b.foreR.scale.copy(foreScale).multiplyScalar(Math.max(.02,k)); }, // 断臂与再生

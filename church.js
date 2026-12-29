@@ -30,7 +30,7 @@ function place(model){
 }
 async function load(){
   for(const url of CHURCH_MODEL.urls){
-    const name=url.startsWith('http')?'Releases 地址':'仓库文件';
+    const name=url.startsWith('http')?'网络地址':'仓库文件';
     try{
       const res=await fetch(url);
       if(!res.ok) throw new Error('HTTP '+res.status);
