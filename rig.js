@@ -37,6 +37,7 @@ export function bindRig(model,root,height){
         aim(b['calf'+s],b['foot'+s],V().fromArray(p[S]).applyQuaternion(swing));
       }
     },
+    eye(out,side){ root.localToWorld(out.copy(at(b.head)).add(V().set(side*.035,-.13,.11))); },
     setArm(k){ b.foreR.scale.copy(foreScale).multiplyScalar(Math.max(.02,k)); }, // 断臂与再生
   };
 }

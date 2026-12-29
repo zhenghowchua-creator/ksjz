@@ -20,7 +20,7 @@ const blades=[-1,1].map(side=>{
 });
 
 export function resetPlayer(){
-  Object.assign(player,{ hp:PLAYER.hp, vy:0, y:0, cd:0, swing:1, hand:0, dodge:0, hurt:0, shake:0, airSlash:0, dodgeCd:0, healing:0, combo:-1, doubled:false, plunge:false, invuln:0, stamina:PLAYER.stamina, rest:0, fall:0 });
+  Object.assign(player,{ hp:PLAYER.hp, vy:0, y:0, cd:0, swing:1, hand:0, dodge:0, hurt:0, shake:0, airSlash:0, dodgeCd:0, healing:0, combo:-1, doubled:false, plunge:false, slow:1, noDodge:false, bound:false, invuln:0, stamina:PLAYER.stamina, rest:0, fall:0 });
   player.pos.set(0,0,14); player.yaw=player.pitch=0;
 }
 export function attack(onHit){
@@ -33,12 +33,13 @@ export function attack(onHit){
   player.cd=PLAYER.cooldown; player.swing=0; player.combo=(player.combo+1)%SWINGS.length; sfx('swordswing.mp3'); onHit();
 }
 export function jump(){
+  if(player.bound || player.slow<1) return;
   if(player.y===0) player.vy=PLAYER.jump;
   else if(player.airSlash>0 && !player.doubled){ Object.assign(player,{doubled:true,vy:PLAYER.jump,airSlash:0}); }
 }
 export function showBlades(on){ blades.forEach(b=>b.g.visible=on); }
 export function dodge(){
-  if(player.dodgeCd>0 || player.stamina<PLAYER.dodgeCost) return;
+  if(player.noDodge || player.dodgeCd>0 || player.stamina<PLAYER.dodgeCost) return;
   Object.assign(player,{ stamina:player.stamina-PLAYER.dodgeCost, dodge:PLAYER.dodgeTime, invuln:PLAYER.dodgeInvuln,
     dodgeCd:PLAYER.dodgeTime+PLAYER.dodgeCooldown, rest:PLAYER.dodgeTime+PLAYER.staminaDelay, cd:0 });
 }
@@ -53,7 +54,8 @@ export function updatePlayer(dt, input){
   let x=dead?0:input.x, z=dead?0:input.y;
   if(player.dodge>0 && !x && !z) z=-1;
   const speed=player.dodge>0?PLAYER.dodgeSpeed:PLAYER.speed*(player.healing>0?PACK.slow:1);
-  player.pos.x+=(x*c+z*s)*speed*dt; player.pos.z+=(z*c-x*s)*speed*dt;
+  const rate=player.bound?0:player.slow;
+  player.pos.x+=(x*c+z*s)*speed*rate*dt; player.pos.z+=(z*c-x*s)*speed*rate*dt;
   player.pos.clampLength(0,ISLAND_R);
   const p=player.pos;
   if(p.x>CHURCH.min.x && p.x<CHURCH.max.x && p.z<CHURCH.max.z) p.z=CHURCH.max.z;

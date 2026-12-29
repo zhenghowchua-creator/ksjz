@@ -30,3 +30,7 @@ export function ringBurst(pos,color,life,size){
   const m=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
   m.position.set(pos.x,.08,pos.z); scene.add(m); list.push({m,life,size,t:0});
 }
+export function marker(pos,r){ // 范围预警
+  const m=new THREE.Mesh(new THREE.CircleGeometry(r,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xff3b30,transparent:true,opacity:.28,depthWrite:false}));
+  m.position.set(pos.x,.07,pos.z); scene.add(m); return m;
+}

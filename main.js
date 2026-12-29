@@ -9,6 +9,7 @@ import { bag, updateItems, usePack, resetItems, cancelHeal } from './items.js';
 import { ringBurst, updateFx } from './fx.js';
 import { updateFinale, resetFinale } from './finale.js';
 import { ult, updateUlt, resetUlt } from './ultimate.js';
+import { updateCompass } from './compass.js';
 const $=id=>document.getElementById(id);
 const input={x:0,y:0}, keys=new Set();
 let running=false, over=true, stickId=null, lookId=null, last={};
@@ -24,11 +25,11 @@ function setWeapon(w){
   weapon=w; showBlades(w==='blade'); showGun(w==='gun'); $('cross').hidden=w!=='gun'; $('attack').textContent=w==='blade'?'斩':'射';
 }
 function useWeapon(){
-  if(player.healing>0) return;
+  if(player.healing>0 || player.bound) return;
   player.hurt=PLAYER.regenDelay; // 攻击后暂停回血
   weapon==='blade'?attack(strike):fire();
 }
-const heal=()=>usePack(player);
+const heal=()=>{ if(!player.bound) usePack(player); };
 function deal(n){
   if(over||boss.hp<=0) return;
   if(damageBoss(n)) popDamage(n);
@@ -110,6 +111,7 @@ renderer.setAnimationLoop(now=>{
     $('weapon').textContent=weapon==='blade'?'双刀':`沙鹰 ${gun.reload>0?'装弹中':gun.ammo}`;
     $('pack').textContent=bag.cast>0?`医疗包 ${bag.packs}`:bag.cd>0?`冷却 ${Math.ceil(bag.cd)}`:`医疗包 ${bag.packs}`;
     updateUlt(dt, player); if(!ult.active) updateBoss(dt, player, onBossHit);
+    updateCompass(dt, player, onBossHit, deal);
     updateWorld(dt); updateFx(dt); updateFinale(dt,player,boss);
     $('dodge').style.opacity=player.dodgeCd>0||player.stamina<PLAYER.dodgeCost?.35:1;
     $('stamina').style.width=player.stamina/PLAYER.stamina*100+'%';

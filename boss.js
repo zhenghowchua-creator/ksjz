@@ -13,7 +13,8 @@ temp.position.y=.95; body.add(temp);
 let rig, clock=0, cur={...POSES.guard};
 loadModel('akaza.glb', BOSS.height, m=>{ body.remove(temp); body.add(m); rig=bindRig(m,body,BOSS.height); });
 const aura=snowflake(0x6fd8ff);
-export const boss={ pos:root.position, root };
+export const boss={ pos:root.position, root, body,
+  eyePos(out,side){ rig?.eye(out,side); return !!rig; } };
 export function resetBoss(){
   Object.assign(boss,{ hp:BOSS.hp, state:'chase', t:.8, move:null, i:0, flinch:0, dead:0, stun:0, slow:0, ulted:false, phase:1, phaseTime:0, compassCd:MOVES.compass.first });
   boss.pos.set(0,0,-4); body.rotation.set(0,0,0); body.position.y=0; rig?.setArm(1);
@@ -43,7 +44,7 @@ export function updateBoss(dt, player, hit){
   clock+=dt;
   const k=1-Math.exp(-dt*24);
   aura.visible=boss.hp>0; aura.rotation.y+=dt*.6;
-  aura.scale.setScalar(boss.move===MOVES.compass && boss.state!=='chase'?4:1.7+Math.sin(clock*4)*.12);
+  aura.scale.setScalar(boss.state==='compass'?4:1.7+Math.sin(clock*4)*.12);
   if(boss.hp<=0){
     boss.dead+=dt; const s=THREE.MathUtils.smoothstep(boss.dead,0,2.2);
     body.rotation.set(0,0,s*Math.PI/2); body.position.y=s*.2; poseBoss(POSES.rest,k*.3); return;
@@ -58,6 +59,7 @@ export function updateBoss(dt, player, hit){
   }
   if(boss.phase===2) boss.phaseTime+=dt;
   boss.compassCd-=dt;
+  if(boss.state==='compass') return; // 由 compass.js 接管
   if(boss.stun>0){ boss.stun-=dt; poseBoss(POSES.rest,k); return; }
   if(boss.slow>0){ boss.slow-=dt; dt*=ULT.slowRate; }
   const to=player.pos.clone().sub(boss.pos), d=to.length(); to.normalize();
@@ -69,7 +71,8 @@ export function updateBoss(dt, player, hit){
   if(boss.state==='chase'){
     face(); if(d>2){ step(BOSS.speed); stride=Math.sin(clock*11)*.6; }
     const next=boss.t<=0 && player.hp>0 && pickMove(d);
-    if(next){ Object.assign(boss,{state:'windup',move:next,t:next.windup,i:0}); burst(boss.pos,next.color,next.windup,next.range); }
+    if(next===MOVES.compass) boss.state='compass';
+    else if(next){ Object.assign(boss,{state:'windup',move:next,t:next.windup,i:0}); burst(boss.pos,next.color,next.windup,next.range); }
   } else if(boss.state==='windup'){
     pose=POSES[m.windPose]; if(m.approach && d>2.2) step(m.approach); if(m!==MOVES.heavy) face();
     if(boss.t<=0) Object.assign(boss,{state:'strike',t:m.gap});
