@@ -46,8 +46,8 @@ export function updateBoss(dt, player, hit){
   aura.visible=boss.hp>0; aura.rotation.y+=dt*.6;
   aura.scale.setScalar(boss.state==='compass'?4:1.7+Math.sin(clock*4)*.12);
   if(boss.hp<=0){
-    boss.dead+=dt; const s=THREE.MathUtils.smoothstep(boss.dead,0,2.2);
-    body.rotation.set(0,0,s*Math.PI/2); body.position.y=s*.2; poseBoss(POSES.rest,k*.3); return;
+    boss.dead+=dt; const s=THREE.MathUtils.smoothstep(boss.dead,.6,2.2); // 先腿软，再瘫倒
+    body.rotation.set(0,0,s*Math.PI/2); body.position.y=s*.2; poseBoss(POSES.limp,k*.25); return;
   }
   boss.flinch=Math.max(0,boss.flinch-dt); body.rotation.x=-boss.flinch*2;
   if(boss.state==='transition'){
@@ -83,7 +83,10 @@ export function updateBoss(dt, player, hit){
       burst(boss.pos,m.color,.35,last?m.range*1.4:m.range*.7);
       if(d<m.range && fwd.dot(to)>.4 && player.y<1.2) hit(last&&m.finisher?m.finisher:m.damage);
       if(last) Object.assign(boss,{state:'recover',t:m.recover});
-      else { boss.i++; boss.t=boss.i===m.seq.length-1?m.gap*2.8:m.gap; }
+      else {
+        boss.i++; boss.t=boss.i===m.seq.length-1?m.gap*2.8:m.gap;
+        if(m.zigzag){ const s=boss.i%2?m.zigzag:-m.zigzag; boss.pos.x+=fwd.z*s; boss.pos.z-=fwd.x*s; burst(boss.pos,m.color,.25,1.5); }
+      }
     }
   } else {
     pose=POSES[m.seq.at(-1)[1]];

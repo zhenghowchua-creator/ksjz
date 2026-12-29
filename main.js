@@ -111,7 +111,8 @@ renderer.setAnimationLoop(now=>{
     $('weapon').textContent=weapon==='blade'?'双刀':`沙鹰 ${gun.reload>0?'装弹中':gun.ammo}`;
     $('pack').textContent=bag.cast>0?`医疗包 ${bag.packs}`:bag.cd>0?`冷却 ${Math.ceil(bag.cd)}`:`医疗包 ${bag.packs}`;
     updateUlt(dt, player); if(!ult.active) updateBoss(dt, player, onBossHit);
-    updateCompass(dt, player, onBossHit, deal);
+    updateCompass(dt, player, onBossHit, damageBoss); // 反弹伤害不飘数字
+    $('boss').style.display=boss.hp>0?'':'none';
     updateWorld(dt); updateFx(dt); updateFinale(dt,player,boss);
     $('dodge').style.opacity=player.dodgeCd>0||player.stamina<PLAYER.dodgeCost?.35:1;
     $('stamina').style.width=player.stamina/PLAYER.stamina*100+'%';

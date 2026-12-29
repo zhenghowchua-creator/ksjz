@@ -38,3 +38,5 @@ nav{position:fixed;right:2vw;top:3vh}nav button{border-radius:4px;padding:6px 10
 .bar.thin{height:4px}#stamina{background:#d9b45b}
 #cast{position:fixed;left:40vw;width:20vw;bottom:calc(2vh + 40px)}#cast[hidden]{display:none}#cast i{background:#8fe4a0;width:0}
 .beat{position:fixed;z-index:3;width:62px;height:62px;margin:-31px;border:3px solid #8fe4ff;border-radius:50%;background:#0b2a44cc;font-size:20px;box-shadow:0 0 18px #3fa9ff}
+.beat.ripple{pointer-events:none;animation:ripple .4s forwards}
+@keyframes ripple{to{transform:scale(1.7);opacity:0;box-shadow:0 0 0 18px #8fe4ff55}}

@@ -5,6 +5,7 @@ import { scene } from './world.js';
 import { boss, poseBoss } from './boss.js';
 import { POSES } from './poses.js';
 import { burst, ringBurst, marker } from './fx.js';
+import { sfx } from './audio.js';
 
 const eyes=[-1,1].map(()=>{
   const m=new THREE.Mesh(new THREE.SphereGeometry(.018,8,8), new THREE.MeshBasicMaterial({color:0x8fe4ff}));
@@ -24,13 +25,24 @@ function* during(sec,fn){ for(let t=0;t<sec;){ t+=ctx.dt; fn(Math.min(1,t/sec));
 const hold=(sec,name,speed)=>during(sec,()=>pose(name,speed));
 const focus=()=>{ ctx.player.yaw=Math.atan2(P().x-boss.pos.x, P().z-boss.pos.z); ctx.player.pitch=-.05; face(); };
 
-function* barrage(){ // 第一式
-  place(.65,1.7); yield* hold(.4,'charge');
-  for(let i=0;i<10;i++){ face(); yield* hold(.15,i%2?'jab':'straight',40); strikeIf(2.4,2); }
+function* barrage(){ // 第一式：边逼近边连拳
+  place(.65,3.2); yield* hold(.3,'charge');
+  for(let i=0;i<10;i++){
+    yield* during(.25,()=>{
+      face(); if(dist()>1.3) boss.pos.addScaledVector(P().clone().sub(boss.pos).setY(0).normalize(),5*ctx.dt);
+      pose(i%2?'jab':'straight',40);
+    });
+    strikeIf(2.4,3);
+  }
 }
 function* skyKick(){ // 第二式
-  place(-.65,2); yield* during(.45,k=>{ boss.pos.y=Math.sin(k*Math.PI/2)*1.5; pose('guard'); });
-  for(let i=0;i<2;i++){ yield* hold(.12,'kick',50); strikeIf(3,7); }
+  for(const side of [-.65,.65]){ // 两次空中突进踢
+    place(side,4); yield* during(.2,k=>{ boss.pos.y=1.8*k; pose('guard'); });
+    const start=boss.pos.clone(), aim=P().clone().lerp(start,.15);
+    yield* during(.22,k=>{ boss.pos.lerpVectors(start,aim,k); pose('kick',50); });
+    strikeIf(2.2,13); burst(boss.pos,0x8fe4ff,.3,2.5);
+  }
+  boss.pos.y=1.5;
   const from=boss.pos.clone(), to=P().clone().lerp(from,.3);
   yield* during(.6,k=>{ boss.pos.lerpVectors(from,to,k); boss.pos.y=1.5*(1-k)+Math.sin(k*Math.PI); boss.body.rotation.x=k*Math.PI*2; pose('kick'); });
   boss.body.rotation.x=0; strikeIf(2.2,10); yield* hold(.25,'guard');
@@ -43,16 +55,18 @@ function* skyKick(){ // 第二式
 }
 function* meteor(){ // 第三式
   yield* hold(.8,'crouch'); ringBurst(boss.pos,0xc9a06a,.6,5); ctx.player.shake=.4;
-  const target=P().clone(), from=boss.pos.clone(); warn=marker(target,RASEN.slamRadius);
-  yield* during(.35,k=>{ boss.pos.lerpVectors(from,target,k); boss.pos.y=Math.sin(k*Math.PI/2)*2; pose('slam'); });
-  yield* during(.45,k=>{ boss.pos.y=2*(1-k*k*k); pose('slam'); });
-  scene.remove(warn); warn=null; ringBurst(target,0xbdefff,.6,RASEN.slamRadius); burst(target,0x3fa9ff,.8,RASEN.slamRadius);
-  ctx.player.shake=.6; strikeIf(RASEN.slamRadius,50);
+  const from=boss.pos.clone(); warn=marker(P(),RASEN.slamRadius);
+  const track=(k,y)=>{ warn.position.set(P().x,.07,P().z); boss.pos.lerpVectors(from,P(),k); boss.pos.y=y; face(); pose('slam'); };
+  yield* during(.35,k=>track(k,Math.sin(k*Math.PI/2)*2));
+  yield* during(.45,k=>track(1,2*(1-k*k*k)));
+  scene.remove(warn); warn=null; ringBurst(P(),0xbdefff,.6,RASEN.slamRadius); burst(P(),0x3fa9ff,.8,RASEN.slamRadius);
+  ctx.player.shake=.6; ctx.hit(60); // 锁定必中，只有闪避无敌能躲开
+  place(0,1.6);
 }
 function* fourSides(){ // 第四式
   for(const a of [0,Math.PI,Math.PI/2,-Math.PI/2].sort(()=>Math.random()-.5)){
-    place(a,2.3); burst(boss.pos,0xbdefff,.9,3); yield* hold(.9,'charge');
-    yield* hold(.15,'heavy',50); strikeIf(3,35); yield* hold(.9,'heavy');
+    place(a,2.3); burst(boss.pos,0xbdefff,.5,3); yield* hold(.5,'charge');
+    yield* hold(.15,'heavy',50); strikeIf(3,35); yield* hold(.2,'heavy');
   }
 }
 function* finale(){ // 第五式：音游格挡
@@ -63,7 +77,7 @@ function* finale(){ // 第五式：音游格挡
       focus(); pose(['jab','straight','kick','hook','upper'][made%5],30);
       if((t-=ctx.dt)<=0 && made<RASEN.beats){
         t=RASEN.beatGap; made++;
-        const el=Object.assign(document.createElement('button'),{className:'beat',textContent:made});
+        const el=Object.assign(document.createElement('button'),{className:'beat'});
         el.style.left=25+Math.random()*50+'%'; el.style.top=25+Math.random()*45+'%';
         const beat={el,life:RASEN.beatLife,ok:false}; el.onpointerdown=()=>beat.ok=true;
         document.body.append(el); beats.push(beat);
@@ -71,8 +85,9 @@ function* finale(){ // 第五式：音游格挡
       for(let i=beats.length-1;i>=0;i--){
         const b=beats[i]; b.life-=ctx.dt;
         if(!b.ok && b.life>0) continue;
-        b.el.remove(); beats.splice(i,1);
-        b.ok ? ctx.counter(10) : ctx.hit(6);
+        beats.splice(i,1);
+        if(b.ok){ sfx('swordparry.mp3'); ctx.counter(10); b.el.classList.add('ripple'); b.el.onanimationend=()=>b.el.remove(); }
+        else { b.el.remove(); ctx.hit(6); }
       }
       yield;
     }

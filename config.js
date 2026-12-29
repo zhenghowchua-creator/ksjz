@@ -9,10 +9,10 @@ const A=[g,'jab'], B=[g,'straight'], C=['hookBack','hook'], D=['upperBack','uppe
 export const MOVES = {
   combo:  { maxDist:3, windup:.3, windPose:g, seq:[A,B,C,D], gap:.2, range:2.8, damage:6, recover:.3, lunge:2, color:0x6fd8ff },
   heavy:  { maxDist:6, windup:1.2, windPose:'charge', seq:[E], gap:.3, range:4.2, damage:40, recover:1.1, lunge:18, color:0xbdefff },
-  flurry: { maxDist:12, approach:24, windup:.5, windPose:g, seq:[A,B,C,D,A,B,C,E], gap:.14, range:2.9, damage:5, finisher:20, recover:.9, lunge:4, color:0x55c8ff },
+  flurry: { maxDist:12, approach:24, windup:.5, windPose:g, seq:[A,B,C,D,A,B,C,E], gap:.22, range:2.9, damage:5, finisher:20, recover:.9, lunge:18, zigzag:.9, color:0x55c8ff },
   compass:{ maxDist:12, first:30, cooldown:[90,150], windup:0, range:4, color:0x3fa9ff },
 };
 export const PLUNGE = { window:.35, apex:3.5, speed:18, radius:4, multiplier:2.5 };
 export const GUN = { damage:20, mag:10, cooldown:.26, reload:1.6, bulletSpeed:60, modelTurn:Math.PI };
 export const PACK = { interval:15, maxOnMap:2, maxCarry:5, flat:.15, missing:.2, cooldown:3, castTime:2, slow:.65 };
-export const RASEN = { stance:3, slamRadius:6, beats:24, beatGap:.45, beatLife:.8 };
+export const RASEN = { stance:3, slamRadius:6, beats:24, beatGap:.45, beatLife:1.2 };
