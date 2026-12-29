@@ -4,6 +4,7 @@ import { scene, loadModel, ISLAND_R } from './world.js';
 import { bindRig } from './rig.js';
 import { POSES, blend, gait } from './poses.js';
 import { snowflake, burst } from './fx.js';
+import { airShock, debris } from './vfx.js';
 import { sfx } from './audio.js';
 const say=t=>document.getElementById('sub').textContent=t;
 
@@ -14,6 +15,7 @@ let rig, clock=0, phase=0, cur={...POSES.guard};
 loadModel('akaza.glb', BOSS.height, m=>{ body.remove(temp); body.add(m); rig=bindRig(m,body,BOSS.height); });
 const aura=snowflake(0x6fd8ff);
 export const boss={ pos:root.position, root, body };
+export const limbs=()=>rig?.limbs??[];
 export function resetBoss(){
   Object.assign(boss,{ hp:BOSS.hp, state:'chase', t:.8, move:null, i:0, flinch:0, dead:0, stun:0, slow:0, ulted:false, phase:1, phaseTime:0, compassCd:MOVES.compass.first, intro:4, turned:0 });
   boss.pos.set(0,0,-4); body.rotation.set(0,0,0); body.position.y=0; rig?.setArm(1);
@@ -47,6 +49,8 @@ export function punchImpact(m,damage,player,hit){ // 正面命中全额，拳路
     if(d<m.range && along/d>.4) hit(damage);
     else if(m.pathLength && along>0 && along<m.pathLength && Math.abs(dx*fz-dz*fx)<m.pathWidth) hit(damage/2);
   }
+  airShock(new THREE.Vector3(boss.pos.x+fx*.9,1.3,boss.pos.z+fz*.9),player.pos,m.color);
+  if(m.pathLength) debris(new THREE.Vector3(boss.pos.x+fx*2,.1,boss.pos.z+fz*2));
   if(m.pathLength) for(let r=2;r<=m.pathLength;r+=2) burst(new THREE.Vector3(boss.pos.x+fx*r,0,boss.pos.z+fz*r),m.color,.45,1.2);
 }
 function startMove(m){

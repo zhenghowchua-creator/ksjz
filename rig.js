@@ -37,6 +37,7 @@ export function bindRig(model,root,height){
     turn(f.A[2],Q().setFromAxisAngle(V().crossVectors(d(.7,.3,.5),d(.3,.1,.9)).normalize(),.7));
   }
   return {
+    limbs:[[b.foreL,b.handL],[b.foreR,b.handR],[b.calfL,b.footL],[b.calfR,b.footR]],
     apply(p){
       rest.forEach(([o,q])=>o.quaternion.copy(q)); b.hips.position.copy(hipsHome); root.updateWorldMatrix(true,true);
       const drop=at(b.hips); drop.y-=p.crouch*height; b.hips.position.copy(b.hips.parent.worldToLocal(root.localToWorld(drop))); b.hips.updateWorldMatrix(false,true);

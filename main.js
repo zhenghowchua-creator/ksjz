@@ -1,5 +1,5 @@
 import { BOSS, PLAYER, PLUNGE, PACK, GUN } from './config.js';
-import { scene, camera, renderer, updateWorld, collideChurch } from './world.js';
+import { scene, camera, renderer, updateWorld } from './world.js';
 import { player, resetPlayer, updatePlayer, attack, jump, dodge, hurtPlayer, showBlades } from './player.js';
 import { boss, resetBoss, updateBoss, damageBoss } from './boss.js';
 import { sfx, bgm, walk, countdown, setLoop } from './audio.js';
@@ -11,6 +11,9 @@ import { updateFinale, resetFinale } from './finale.js';
 import { ult, updateUlt, resetUlt } from './ultimate.js';
 import { updateCompass } from './compass.js';
 import './church.js';
+import { collide } from './collision.js';
+import { render, sparks, toggleBloom } from './vfx.js';
+import { updateEffects } from './effects.js';
 const $=id=>document.getElementById(id);
 const input={x:0,y:0}, keys=new Set();
 let running=false, over=true, stickId=null, lookId=null, last={};
@@ -34,14 +37,14 @@ function useWeapon(){
 const heal=()=>{ if(!player.bound) usePack(player); };
 function deal(n){
   if(over||boss.hp<=0) return;
-  if(damageBoss(n)) popDamage(n);
+  if(damageBoss(n)){ popDamage(n); sparks({x:boss.pos.x,y:1.2,z:boss.pos.z},0xff5a4a,14); }
 }
 function plungeImpact(){
   ringBurst(player.pos,0xffd98a,.45,PLUNGE.radius);
   if(Math.hypot(boss.pos.x-player.pos.x,boss.pos.z-player.pos.z)<PLUNGE.radius && boss.hp>0){
     sfx('blood2.mp3'); const n=Math.round(PLAYER.damage*PLUNGE.multiplier);
     if(boss.state!=='transition'){ // 吸血并回体力
-      player.hp=Math.min(PLAYER.hp,player.hp+n*PLUNGE.lifesteal);
+      player.hp=Math.min(PLAYER.hp,player.hp+PLAYER.hp*PLUNGE.lifesteal);
       player.stamina=Math.min(PLAYER.stamina,player.stamina+PLUNGE.staminaGain);
     }
     deal(n);
@@ -56,7 +59,7 @@ function strike(){
 }
 function onBossHit(n){
   if(!hurtPlayer(n)) return;
-  cancelHeal(player); sfx('akazapunch.mp3');
+  cancelHeal(player); sparks({x:(player.pos.x*3+boss.pos.x)/4,y:1.4,z:(player.pos.z*3+boss.pos.z)/4}); sfx('akazapunch.mp3');
   $('flash').style.opacity=1; setTimeout(()=>$('flash').style.opacity=0,150);
   if(player.hp<=0){ sfx('akazavoice3.mp3'); showBlades(false); showGun(false); $('sub').textContent='那种程度的伤，如果是鬼的话，不过是点擦伤罢了。'; end('败北'); }
 }
@@ -81,7 +84,7 @@ $('weapon').addEventListener('pointerup',e=>{
   if(running&&!over&&swipeY!==null&&swipeY-e.clientY>25) setWeapon(weapon==='blade'?'gun':'blade');
   swipeY=null;
 }); press('jump',jump); press('dodge',dodge);
-$('start').onclick=start; $('pause').onclick=pause;
+$('start').onclick=start; $('fx').onclick=()=>$('fx').textContent=toggleBloom()?'光效 开':'光效 关'; $('pause').onclick=pause;
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
 document.addEventListener('visibilitychange',()=>document.hidden&&pause());
 
@@ -118,7 +121,7 @@ renderer.setAnimationLoop(now=>{
     $('weapon').textContent=weapon==='blade'?'双刀':`沙鹰 ${gun.reload>0?'装弹中':gun.ammo}`;
     $('pack').textContent=bag.cast>0?`医疗包 ${bag.packs}`:bag.cd>0?`冷却 ${Math.ceil(bag.cd)}`:`医疗包 ${bag.packs}`;
     updateUlt(dt, player); if(!ult.active) updateBoss(dt, player, onBossHit);
-    updateCompass(dt, player, onBossHit, damageBoss); collideChurch(boss.pos,.6); // 反弹伤害不飘数字
+    updateCompass(dt, player, onBossHit, damageBoss); collide(boss.pos,.5); // 反弹伤害不飘数字
     $('boss').style.display=boss.hp>0?'':'none';
     updateWorld(dt); updateFx(dt); updateFinale(dt,player,boss);
     $('dodge').style.opacity=player.dodgeCd>0||player.stamina<PLAYER.dodgeCost?.35:1;
@@ -130,5 +133,6 @@ renderer.setAnimationLoop(now=>{
     if(player.hp<=0||boss.hp<=0) setLoop(bgm,false);
     $('hp').style.width=player.hp/PLAYER.hp*100+'%'; $('bossHp').style.width=boss.hp/BOSS.hp*100+'%';
   } else updatePlayer(0,{x:0,y:0});
-  renderer.render(scene,camera);
+  if(running) updateEffects(dt);
+  render();
 });

@@ -5,6 +5,7 @@ import { scene } from './world.js';
 import { boss, poseBoss, punchImpact } from './boss.js';
 import { POSES } from './poses.js';
 import { burst, ringBurst, marker } from './fx.js';
+import { debris, sparks } from './vfx.js';
 import { sfx } from './audio.js';
 
 let gen=null, ctx, warn=null;
@@ -56,7 +57,7 @@ function* meteor(){ // 第三式
   yield* during(.35,k=>track(k,Math.sin(k*Math.PI/2)*2));
   yield* during(.45,k=>track(1,2*(1-k*k*k)));
   scene.remove(warn); warn=null; sfx('rockbroke.mp3'); ringBurst(P(),0xbdefff,.6,RASEN.slamRadius); burst(P(),0x3fa9ff,.8,RASEN.slamRadius);
-  ctx.player.shake=.6; ctx.hit(60); // 锁定必中，只有闪避无敌能躲开
+  ctx.player.shake=.6; debris(P()); sparks({x:P().x,y:.3,z:P().z},0x8fe4ff,60); ctx.hit(60); // 锁定必中，只有闪避无敌能躲开
   place(0,1.6);
 }
 function* fourSides(){ // 第四式

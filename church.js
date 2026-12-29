@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { scene, CHURCH, churchPlaceholder } from './world.js';
+import { scene, churchPlaceholder } from './world.js';
+import { buildWalls } from './collision.js';
 import { CHURCH_MODEL } from './config.js';
 
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setDRACOLoader(
@@ -25,7 +26,7 @@ function place(model){
     if(!o.isMesh) return; meshes++; o.castShadow=o.receiveShadow=true;
     for(const m of [o.material].flat()){ m.side=THREE.DoubleSide; if(m.metalness>.3) m.metalness=.3; } // 没有环境贴图时高金属度会发黑
   });
-  scene.add(group); scene.remove(...churchPlaceholder); CHURCH.setFromObject(group);
+  scene.add(group); scene.remove(...churchPlaceholder); buildWalls([group]);
   lines.push(`原始尺寸 ${size.toArray().map(v=>v.toFixed(1)).join(' × ')}，缩放 ${k.toFixed(3)}，网格 ${meshes} 个`);
 }
 async function load(){

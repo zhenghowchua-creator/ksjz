@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import { collide } from './collision.js';
 import { PLAYER, PLUNGE, PACK } from './config.js';
-import { camera, loadModel, ISLAND_R, collideChurch } from './world.js';
+import { camera, loadModel, ISLAND_R } from './world.js';
 import { sfx, walk, setLoop } from './audio.js';
 
 const ZERO=[0,0,0,0,0,0]; // [x,y,z,rx,ry,rz]，左手自动镜像
@@ -19,6 +20,7 @@ const blades=[-1,1].map(side=>{
   return { g, side };
 });
 
+export const bladeGroups=blades.map(b=>b.g);
 export function resetPlayer(){
   Object.assign(player,{ hp:PLAYER.hp, vy:0, y:0, cd:0, swing:1, hand:0, dodge:0, hurt:0, shake:0, airSlash:0, dodgeCd:0, healing:0, combo:-1, doubled:false, plunge:false, slow:1, noDodge:false, bound:false, invuln:0, stamina:PLAYER.stamina, rest:0, fall:0 });
   player.pos.set(0,0,14); player.yaw=player.pitch=0;
@@ -58,7 +60,7 @@ export function updatePlayer(dt, input){
   player.pos.x+=(x*c+z*s)*speed*rate*dt; player.pos.z+=(z*c-x*s)*speed*rate*dt;
   player.pos.clampLength(0,ISLAND_R);
   const p=player.pos;
-  collideChurch(p,.4);
+  collide(p,.35);
   player.vy-=20*dt; player.y=Math.max(0,player.y+player.vy*dt); let landed=false;
   if(!player.y){ player.vy=0; player.doubled=false; if(player.plunge){ player.plunge=false; player.shake=.35; landed=true; } }
   for(const k of ['cd','dodge','hurt','shake','airSlash','dodgeCd','invuln','rest']) player[k]=Math.max(0,player[k]-dt);
