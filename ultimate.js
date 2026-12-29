@@ -3,7 +3,7 @@ import { BOSS, PLAYER, ULT } from './config.js';
 import { camera } from './world.js';
 import { boss, poseBoss, setArm } from './boss.js';
 import { POSES } from './poses.js';
-import { burst } from './fx.js';
+import { gust } from './vfx.js';
 import { sfx, countdown } from './audio.js';
 const $=id=>document.getElementById(id);
 export const ult={ active:false, left:0 }; // left：死拳剩余秒数
@@ -30,13 +30,13 @@ export function updateUlt(dt, player){
   if(phase==='appear'){
     if(t<2.5) say('受损的内脏。已经无法挽回了。');
     poseBoss(POSES.charge,dt*5);
-    if(t<=0){ say(''); zoom(52); go('punch',10); ult.left=10; countdown.currentTime=0; burst(boss.pos,0xbdefff,1.5,4); }
+    if(t<=0){ say(''); zoom(52); go('punch',10); ult.left=10; countdown.currentTime=0; gust(boss.pos,0xbdefff); }
   } else if(phase==='punch'){
     const k=1-t/10; ult.left=Math.max(0,t); place(2.4-1.3*k); poseBoss(POSES.heavy,dt*(.08+k*.25)); zoom(52-14*k);
     $('taps').textContent=`连点格挡！ ${taps} / ${need}`; player.shake=Math.max(player.shake,.05+k*.12);
     const win=taps>=need;
     if(win||t<=0){
-      $('taps').textContent=''; ult.left=0; zoom(72); player.shake=.8; burst(boss.pos,0xffffff,.6,6); sfx('blood1.mp3');
+      $('taps').textContent=''; ult.left=0; zoom(72); player.shake=.8; gust(boss.pos,0xffffff); sfx('blood1.mp3');
       $('flash').style.opacity=1; setTimeout(()=>$('flash').style.opacity=0,250);
       if(win){ arm=.02; setArm(arm); boss.stun=ULT.stun; boss.slow=ULT.slowTime; ult.active=false; say(''); place(2.6); Object.assign(boss,{state:'chase',t:1,move:null}); }
       else { sfx('akazapunch.mp3'); player.hp=PLAYER.hp*.01; player.hurt=PLAYER.regenDelay; go('taunt',3); }

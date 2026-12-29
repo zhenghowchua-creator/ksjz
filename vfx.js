@@ -16,7 +16,7 @@ export const toggleBloom=()=>bloom=!bloom;
 export const render=()=>bloom?composer.render():renderer.render(scene,camera);
 
 function particles(size,blending){
-  const N=300, pos=new Float32Array(N*3).fill(-99), col=new Float32Array(N*3), list=[];
+  const N=600, pos=new Float32Array(N*3).fill(-99), col=new Float32Array(N*3), list=[];
   const geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.BufferAttribute(pos,3)); geo.setAttribute('color',new THREE.BufferAttribute(col,3));
   const pts=new THREE.Points(geo,new THREE.PointsMaterial({size,vertexColors:true,blending,depthWrite:false,transparent:true}));
@@ -40,8 +40,8 @@ function particles(size,blending){
     },
   };
 }
-const glow=particles(.09,THREE.AdditiveBlending), rubble=particles(.16,THREE.NormalBlending);
-export const sparks=(at,color=0xbdefff,n=18)=>glow.spawn(at,color,n,5,4,9);
+const glow=particles(.035,THREE.AdditiveBlending), rubble=particles(.06,THREE.NormalBlending);
+export const sparks=(at,color=0xbdefff,n=30)=>glow.spawn(at,color,n,5,4,9);
 export const crystals=at=>glow.spawn(at,0x8fe4ff,2,1.5,3,-.5);
 export const debris=at=>{ rubble.spawn(at,0x8a7a66,40,6,6,14); rubble.spawn(at,0xb9a58a,30,3,1.5,1); };
 
@@ -70,5 +70,12 @@ export function updateVfx(dt){
   for(let i=rings.length-1;i>=0;i--){
     const r=rings[i]; r.t+=dt/.25; r.m.scale.setScalar(.15+r.t*.8); r.m.material.opacity=1-r.t;
     if(r.t>=1){ scene.remove(r.m); r.m.material.dispose(); rings.splice(i,1); }
+  }
+}
+export function gust(at,color){ glow.spawn({x:at.x,y:.15,z:at.z},color,14,3,1,1); }
+export function windWave(from,fx,fz,length,target){ // 拳风：一串向前扩散的气环
+  for(let r=1.2;r<=length;r+=1.3){
+    const p=new THREE.Vector3(from.x+fx*r,1.25,from.z+fz*r);
+    airShock(p,target,0xdff6ff); glow.spawn(p,0xbdefff,8,2.5,1.5,0);
   }
 }

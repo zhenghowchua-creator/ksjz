@@ -91,7 +91,7 @@ function* finale(){ // 第五式：音游格挡
   } finally { beats.forEach(b=>b.el.remove()); Object.assign(p,{ bound:false, noDodge:false }); }
 }
 function* sequence(){
-  yield* hold(RASEN.stance,'compass',6);
+  boss.stance=true; yield* hold(RASEN.stance,'compass',6); boss.stance=false;
   const forms=boss.phase===1?[barrage,skyKick,fourSides]:[barrage,skyKick,meteor,fourSides];
   for(const form of forms.sort(()=>Math.random()-.5)){ yield* form(); yield* hold(.4,'guard'); }
   if(boss.phase===2) yield* finale();
@@ -100,7 +100,7 @@ function cleanup(){
   gen.return(); gen=null;
   if(warn){ scene.remove(warn); warn=null; }
   Object.assign(ctx.player,{ slow:1, noDodge:false, bound:false });
-  boss.pos.y=0; boss.body.rotation.x=0;
+  boss.stance=false; boss.pos.y=0; boss.body.rotation.x=0;
 }
 export function updateCompass(dt, player, hit, counter){
   if(boss.state!=='compass' || boss.hp<=0 || player.hp<=0){

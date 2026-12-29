@@ -3,8 +3,9 @@ import { BOSS, MOVES, ULT } from './config.js';
 import { scene, loadModel, ISLAND_R } from './world.js';
 import { bindRig } from './rig.js';
 import { POSES, blend, gait } from './poses.js';
-import { snowflake, burst } from './fx.js';
-import { airShock, debris } from './vfx.js';
+import { snowflake, redFlake } from './fx.js';
+import { visible, waypoint } from './nav.js';
+import { airShock, debris, gust, windWave } from './vfx.js';
 import { sfx } from './audio.js';
 const say=t=>document.getElementById('sub').textContent=t;
 
@@ -13,7 +14,8 @@ const temp=new THREE.Mesh(new THREE.CapsuleGeometry(.4,1.1), new THREE.MeshStand
 temp.position.y=.95; body.add(temp);
 let rig, clock=0, phase=0, cur={...POSES.guard};
 loadModel('akaza.glb', BOSS.height, m=>{ body.remove(temp); body.add(m); rig=bindRig(m,body,BOSS.height); });
-const aura=snowflake(0x6fd8ff);
+const aura=snowflake(0x6fd8ff), stanceAura=redFlake();
+let route=null, routeAge=0;
 export const boss={ pos:root.position, root, body };
 export const limbs=()=>rig?.limbs??[];
 export function resetBoss(){
@@ -51,10 +53,10 @@ export function punchImpact(m,damage,player,hit){ // 正面命中全额，拳路
   }
   airShock(new THREE.Vector3(boss.pos.x+fx*.9,1.3,boss.pos.z+fz*.9),player.pos,m.color);
   if(m.pathLength) debris(new THREE.Vector3(boss.pos.x+fx*2,.1,boss.pos.z+fz*2));
-  if(m.pathLength) for(let r=2;r<=m.pathLength;r+=2) burst(new THREE.Vector3(boss.pos.x+fx*r,0,boss.pos.z+fz*r),m.color,.45,1.2);
+  if(m.pathLength) windWave(boss.pos,fx,fz,m.pathLength,player.pos);
 }
 function startMove(m){
-  Object.assign(boss,{ state:'windup', move:m, t:m.windup, i:0, turned:0 }); burst(boss.pos,m.color,m.windup,m.range);
+  Object.assign(boss,{ state:'windup', move:m, t:m.windup, i:0, turned:0 }); gust(boss.pos,m.color);
 }
 export function updateBoss(dt, player, hit){
   clock+=dt;
@@ -63,8 +65,10 @@ export function updateBoss(dt, player, hit){
     if((boss.intro-=dt)<=0) say('');
   }
   const k=1-Math.exp(-dt*24);
-  aura.visible=boss.hp>0; aura.rotation.y+=dt*.6;
-  aura.scale.setScalar(boss.state==='compass'?4:1.7+Math.sin(clock*4)*.12);
+  const form=boss.hp>0 && boss.state==='compass'; // 只有罗针形态才有雪花
+  aura.visible=form && !boss.stance; stanceAura.visible=form && boss.stance;
+  stanceAura.position.set(boss.pos.x,.07,boss.pos.z); stanceAura.rotation.y-=dt*.8; stanceAura.scale.setScalar(4); aura.rotation.y+=dt*.6;
+  aura.scale.setScalar(4);
   if(boss.hp<=0){
     boss.dead+=dt; const s=THREE.MathUtils.smoothstep(boss.dead,.6,2.2); // 先腿软，再瘫倒
     body.rotation.set(0,0,s*Math.PI/2); body.position.y=s*.2; poseBoss(POSES.limp,k*.25); return;
@@ -72,7 +76,7 @@ export function updateBoss(dt, player, hit){
   boss.flinch=Math.max(0,boss.flinch-dt); body.rotation.x=-boss.flinch*2;
   if(boss.state==='transition'){
     boss.t-=dt; boss.hp=Math.min(BOSS.hp,boss.hp+BOSS.hp*(1-BOSS.phaseLock)*dt/BOSS.refillTime);
-    if(Math.random()<dt*5) burst(boss.pos,0x8fe4ff,.6,3);
+    if(Math.random()<dt*5) gust(boss.pos,0x8fe4ff);
     poseBoss(POSES.compass,k*.3);
     if(boss.t<=0){ say(''); Object.assign(boss,{ hp:BOSS.hp, state:'chase', t:.8, compassCd:MOVES.compass.first }); }
     return;
@@ -86,11 +90,21 @@ export function updateBoss(dt, player, hit){
   const fwd=new THREE.Vector3(Math.sin(root.rotation.y),0,Math.cos(root.rotation.y));
   const step=s=>{ boss.pos.addScaledVector(fwd,Math.min(s*dt,Math.max(0,d-1.3))); boss.pos.clampLength(0,ISLAND_R); };
   const face=()=>root.rotation.y=Math.atan2(to.x,to.z);
+  const blocked=(boss.state==='chase'||boss.state==='approach') && !visible(boss.pos,player.pos);
+  if(blocked && (routeAge-=dt)<=0){ route=waypoint(boss.pos,player.pos); routeAge=.3; }
+  const navigate=()=>{ // 被墙挡住时沿路径跑
+    root.rotation.y=Math.atan2(route.x-boss.pos.x,route.z-boss.pos.z);
+    const s=Math.min(BOSS.runSpeed*dt,Math.hypot(route.x-boss.pos.x,route.z-boss.pos.z));
+    boss.pos.x+=Math.sin(root.rotation.y)*s; boss.pos.z+=Math.cos(root.rotation.y)*s;
+    if(s<.05) routeAge=0;
+    phase+=dt*13; return gait(phase,true);
+  };
   boss.t-=dt;
   let pose=POSES.guard; const m=boss.move;
   const move=run=>{ step(run?BOSS.runSpeed:BOSS.speed); phase+=dt*(run?13:8); return gait(phase,run); };
   const stepAndKeepArms=base=>{ const {lL,sL,lR,sR,crouch}=move(false); return { ...base, lL,sL,lR,sR,crouch }; };
-  if(boss.state==='chase'){
+  if(blocked) pose=navigate();
+  else if(boss.state==='chase'){
     face(); if(d>2.5) pose=move(d>12);
     const next=boss.t<=0 && player.hp>0 && pickMove(d);
     if(next===MOVES.compass) boss.state='compass';
@@ -112,7 +126,7 @@ export function updateBoss(dt, player, hit){
       step(m.slowAt.find(([deg])=>boss.turned>deg)?.[1]??m.rush);
     } else { if(m.walk && d>1.6) pose=stepAndKeepArms(pose); else step(m.lunge); if(m!==MOVES.heavy) face(); }
     if(boss.t<=0){
-      burst(boss.pos,m.color,.35,last?m.range*1.4:m.range*.7);
+      gust(boss.pos,m.color);
       punchImpact(m,last&&m.finisher?m.finisher:m.damage,player,hit);
       if(last) Object.assign(boss,{state:'recover',t:m.recover});
       else {

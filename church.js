@@ -10,6 +10,7 @@ import { CHURCH_MODEL } from './config.js';
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setDRACOLoader(
   new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/'));
 const lines=[];
+export const church={ book:CHURCH_MODEL.book };
 function report(){
   const el=Object.assign(document.createElement('pre'),{id:'report',textContent:'教堂模型诊断\n'+lines.join('\n')});
   el.onclick=()=>el.remove(); document.body.append(el);
@@ -26,6 +27,12 @@ function place(model){
     if(!o.isMesh) return; meshes++; o.castShadow=o.receiveShadow=true;
     for(const m of [o.material].flat()){ m.side=THREE.DoubleSide; if(m.metalness>.3) m.metalness=.3; } // 没有环境贴图时高金属度会发黑
   });
+  group.updateMatrixWorld(true);
+  group.traverse(o=>{ // 尝试按名称找到那本书
+    if(church.book || !/book|tome|bible|grimoire|书/i.test(o.name+(o.material?.name??''))) return;
+    const p=new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()); church.book={x:p.x,z:p.z};
+  });
+  lines.push(church.book?`书本坐标 x=${church.book.x.toFixed(1)} z=${church.book.z.toFixed(1)}`:'未识别到书本，需要手动填坐标');
   scene.add(group); scene.remove(...churchPlaceholder); buildWalls([group]);
   lines.push(`原始尺寸 ${size.toArray().map(v=>v.toFixed(1)).join(' × ')}，缩放 ${k.toFixed(3)}，网格 ${meshes} 个`);
 }

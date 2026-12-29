@@ -45,7 +45,6 @@ function plungeImpact(){
     sfx('blood2.mp3'); const n=Math.round(PLAYER.damage*PLUNGE.multiplier);
     if(boss.state!=='transition'){ // 吸血并回体力
       player.hp=Math.min(PLAYER.hp,player.hp+PLAYER.hp*PLUNGE.lifesteal);
-      player.stamina=Math.min(PLAYER.stamina,player.stamina+PLUNGE.staminaGain);
     }
     deal(n);
   }

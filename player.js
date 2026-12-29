@@ -27,7 +27,8 @@ export function resetPlayer(){
 }
 export function attack(onHit){
   if(player.healing>0) return;
-  if(player.y>0 && player.doubled && !player.plunge && Math.abs(player.vy)<PLUNGE.apex){
+  if(player.y>0 && player.doubled && !player.plunge && Math.abs(player.vy)<PLUNGE.apex && player.stamina>=PLUNGE.staminaCost){
+    player.stamina-=PLUNGE.staminaCost; player.rest=PLAYER.staminaDelay;
     player.plunge=true; player.vy=-PLUNGE.speed; sfx('swordswing.mp3'); return;
   }
   if(player.cd>0 || player.plunge) return;
