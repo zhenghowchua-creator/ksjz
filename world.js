@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ASSET } from './config.js';
 
 import { buildWalls } from './collision.js';
+import { track } from './loading.js';
 export const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x172a45);
 scene.fog = new THREE.FogExp2(0x172a45, .012);
@@ -63,13 +64,14 @@ scene.add(dust);
 export function updateWorld(dt){ dust.rotation.y+=dt*.02; }
 
 export function loadModel(file, size, onLoad, onError){
+  const task=track(file==='akaza.glb'?4:1);
   new GLTFLoader().load(file.startsWith('http')?file:ASSET(file), ({scene:model, animations})=>{
     const box=new THREE.Box3().setFromObject(model), dim=box.getSize(new THREE.Vector3());
     model.scale.setScalar(size/Math.max(dim.x,dim.y,dim.z));
     box.setFromObject(model); const c=box.getCenter(new THREE.Vector3());
     model.position.set(-c.x,-box.min.y,-c.z);
     model.traverse(o=>{ if(o.isMesh) o.castShadow=o.receiveShadow=true; });
-    onLoad(model, animations);
-  }, undefined, ()=>{ console.warn('模型加载失败：'+file); onError?.(); });
+    onLoad(model, animations); task.done();
+  }, e=>e.total&&task.progress(e.loaded/e.total), ()=>{ task.done(); console.warn('模型加载失败：'+file); onError?.(); });
 }
 buildWalls(churchPlaceholder);

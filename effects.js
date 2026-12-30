@@ -5,7 +5,7 @@ import { bladeGroups, player } from './player.js';
 import { trail, bladeFire, flickerBlades, crystals, updateVfx, fistCore, sparks, smoke, flame } from './vfx.js';
 
 const boneTrails=[0,1,2,3].map(()=>({ draw:trail(0x3fa9ff), prev:new THREE.Vector3() }));
-const bladeTrails=[trail(0xff2a10),trail(0xff2a10)];
+const fireTrail=trail(0xff2a10), plainTrail=trail(0x9fb4c8);
 bladeGroups.forEach(bladeFire);
 const cores=[fistCore(),fistCore()];
 const a=new THREE.Vector3(), b=new THREE.Vector3();
@@ -21,14 +21,13 @@ export function updateEffects(dt){
       if(power>.5) sparks(b,0x6fd8ff,2);
     }
   });
-  bladeGroups.forEach((g,i)=>{
-    g.updateWorldMatrix(true,false);
-    g.localToWorld(a.set(0,0,-.35)); g.localToWorld(b.set(0,0,-.85));
-    const swinging=g.visible && player.swing>.2 && player.swing<.75;
-    bladeTrails[i](a,b,swinging?.7:0);
-    if(swinging || player.plunge) flame(a.lerp(b,Math.random()));
-  });
+  const g=bladeGroups[0], fiery=boss.hp>0; // 只有猗窝座存活时刀才起火
+  g.updateWorldMatrix(true,false);
+  g.localToWorld(a.set(0,0,-.35)); g.localToWorld(b.set(0,.02,-.85));
+  const swinging=g.visible && player.swing>.25 && player.swing<.65;
+  fireTrail(a,b,swinging&&fiery?.3:0); plainTrail(a,b,swinging&&!fiery?.25:0);
+  if(fiery && g.visible && (swinging || player.plunge)) flame(a.lerp(b,Math.random()));
   if(boss.stance) smoke(a.set(boss.pos.x,.4,boss.pos.z));
   if(boss.state==='compass') crystals(a.set(boss.pos.x+(Math.random()-.5)*5,.1,boss.pos.z+(Math.random()-.5)*5));
-  flickerBlades(); updateVfx(dt);
+  flickerBlades(boss.hp>0); updateVfx(dt);
 }

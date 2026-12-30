@@ -3,7 +3,7 @@ import { BOSS, MOVES, ULT } from './config.js';
 import { scene, loadModel, ISLAND_R } from './world.js';
 import { bindRig } from './rig.js';
 import { POSES, blend, gait } from './poses.js';
-import { snowflake, redFlake, lightCurtain } from './fx.js';
+import { snowflake, redFlake, lightColumn } from './fx.js';
 import { visible, waypoint } from './nav.js';
 import { crack, airShock, debris, gust, windWave } from './vfx.js';
 import { sfx } from './audio.js';
@@ -14,7 +14,7 @@ const temp=new THREE.Mesh(new THREE.CapsuleGeometry(.4,1.1), new THREE.MeshStand
 temp.position.y=.95; body.add(temp);
 let rig, clock=0, phase=0, cur={...POSES.guard};
 loadModel('akaza.glb', BOSS.height, m=>{ body.remove(temp); body.add(m); rig=bindRig(m,body,BOSS.height); });
-const aura=snowflake(0x6fd8ff), stanceAura=redFlake(), curtain=lightCurtain();
+const aura=snowflake(0x6fd8ff), stanceAura=redFlake(), column=lightColumn();
 let route=null, routeAge=0;
 export const boss={ pos:root.position, root, body };
 export const limbs=()=>rig?.limbs??[];
@@ -69,8 +69,8 @@ export function updateBoss(dt, player, hit){
   const form=boss.hp>0 && boss.state==='compass'; // 只有罗针形态才有雪花
   const dark=boss.stance>1 && boss.stance<2.2; // 架势：蓝 → 黑红 → 蓝
   aura.visible=form && !dark; stanceAura.visible=form && dark;
-  curtain.visible=form && !!boss.stance; curtain.position.set(boss.pos.x,.08,boss.pos.z); // 架势时雪花向上发光
-  curtain.scale.set(4,4+Math.sin(clock*9)*.5,4); curtain.material.color.set(dark?0xff0614:0x3fa9ff); curtain.material.opacity=dark?.95:.55;
+  column.visible=form && !!boss.stance; column.position.set(boss.pos.x,.05,boss.pos.z); // 架势光柱跟随
+  column.scale.set(1.5,3.4+Math.sin(clock*9)*.3,1.5); column.material.color.set(dark?0xff0614:0x3fa9ff); column.material.opacity=dark?.6:.4;
   stanceAura.position.set(boss.pos.x,.07,boss.pos.z); stanceAura.rotation.y-=dt*.8; stanceAura.scale.setScalar(4); aura.rotation.y+=dt*.6;
   aura.scale.setScalar(4);
   if(boss.hp<=0){

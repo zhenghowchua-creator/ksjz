@@ -1,4 +1,5 @@
-// 加载教堂模型并在屏幕上给出诊断（点一下关闭）
+import { track } from './loading.js';
+// 加载教堂模型
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
@@ -9,12 +10,7 @@ import { CHURCH_MODEL } from './config.js';
 
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setDRACOLoader(
   new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/'));
-const lines=[];
 export const church={ book:CHURCH_MODEL.book };
-function report(){
-  const el=Object.assign(document.createElement('pre'),{id:'report',textContent:'教堂模型诊断\n'+lines.join('\n')});
-  el.onclick=()=>el.remove(); document.body.append(el);
-}
 function place(model){
   model.rotation.y=CHURCH_MODEL.turn; model.updateMatrixWorld(true);
   let box=new THREE.Box3().setFromObject(model); const size=box.getSize(new THREE.Vector3());
@@ -32,24 +28,24 @@ function place(model){
     if(church.book || !/book|tome|bible|grimoire|书/i.test(o.name+(o.material?.name??''))) return;
     const p=new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()); church.book={x:p.x,z:p.z};
   });
-  lines.push(church.book?`书本坐标 x=${church.book.x.toFixed(1)} z=${church.book.z.toFixed(1)}`:'未识别到书本，需要手动填坐标');
   scene.add(group); scene.remove(...churchPlaceholder); buildWalls([group]);
-  lines.push(`原始尺寸 ${size.toArray().map(v=>v.toFixed(1)).join(' × ')}，缩放 ${k.toFixed(3)}，网格 ${meshes} 个`);
+}
+async function download(url,task){ // 边下载边报进度
+  const res=await fetch(url);
+  if(!res.ok) throw new Error('HTTP '+res.status);
+  const total=+res.headers.get('content-length'), reader=res.body.getReader(), chunks=[];
+  for(let got=0;;){
+    const {done,value}=await reader.read(); if(done) break;
+    chunks.push(value); got+=value.length; if(total) task.progress(got/total);
+  }
+  return new Blob(chunks).arrayBuffer();
 }
 async function load(){
+  const task=track(5);
   for(const url of CHURCH_MODEL.urls){
-    const name=url.startsWith('http')?'网络地址':'仓库文件';
-    try{
-      const res=await fetch(url);
-      if(!res.ok) throw new Error('HTTP '+res.status);
-      const data=await res.arrayBuffer();
-      lines.push(`${name}：HTTP ${res.status}，${(data.byteLength/1048576).toFixed(1)} MB`);
-      place(await loader.parseAsync(data,'').then(g=>g.scene));
-      lines.push('加载成功'); break;
-    }catch(e){
-      lines.push(`${name}失败：${e.message}${e instanceof TypeError&&url.startsWith('http')?'（多半是跨域拦截，读不到状态码）':''}`);
-    }
+    try{ place((await loader.parseAsync(await download(url,task),'')).scene); break; }
+    catch(e){ console.warn('教堂模型加载失败',e); }
   }
-  report();
+  task.done();
 }
 load();

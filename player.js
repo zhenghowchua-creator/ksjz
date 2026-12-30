@@ -4,23 +4,23 @@ import { PLAYER, PLUNGE, PACK } from './config.js';
 import { camera, loadModel, ISLAND_R } from './world.js';
 import { sfx, walk, setLoop } from './audio.js';
 
-const ZERO=[0,0,0,0,0,0]; // [x,y,z,rx,ry,rz]，左手自动镜像
-const slash={ from:[.08,.28,0,.9,0,-.6], to:[-.65,-.08,-.25,-1.6,.9,1.3] };
+// 持刀姿势 [x,y,z,rx,ry,rz]
+const IDLE=[.3,-.3,-.5,.55,.25,-.15], PLUNGE_POSE=[.1,-.12,-.6,-1.4,0,0];
 const SWINGS=[
-  { sides:[1], ...slash }, { sides:[-1], ...slash },
-  { sides:[-1,1], ...slash },                                                  // 交叉斩
-  { sides:[-1,1], from:[-.18,.4,.05,1.5,0,0], to:[-.22,-.18,-.35,-1.8,0,0] },  // 双刀下劈
+  [[.42,-.05,-.45,1.2,-.6,-.5], [-.2,-.42,-.6,-.5,1.1,.9]],   // 袈裟斩：右上到左下
+  [[-.1,-.22,-.45,.1,1.4,1.5],  [.4,-.22,-.6,0,-1.1,1.5]],    // 横斩：左到右
+  [[.4,-.48,-.45,-.6,-.7,.8],   [-.1,-.02,-.6,1,.8,-.6]],     // 逆袈裟：右下上撩
+  [[.3,-.25,-.25,.05,.1,1.5],   [.08,-.16,-.9,0,.05,1.5]],    // 突刺
+  [[.15,0,-.35,1.7,.05,0],      [.08,-.38,-.65,-.55,.1,0]],   // 上段直劈
 ];
 export const player = { pos:new THREE.Vector3(0,0,14), yaw:0, pitch:0 };
-const blades=[-1,1].map(side=>{
-  const g=new THREE.Group(); g.position.set(side*.42,-.34,-.7); camera.add(g);
-  const temp=new THREE.Mesh(new THREE.BoxGeometry(.03,.07,.8), new THREE.MeshStandardMaterial({color:0xcfd8e6,metalness:.8,roughness:.25}));
-  temp.position.z=-.3; g.add(temp);
-  loadModel('blade.glb', .9, m=>{ g.remove(temp); g.add(m); });
-  return { g, side };
-});
-
-export const bladeGroups=blades.map(b=>b.g);
+// 模型里刀尖朝 -z，握柄中心在 (0,3,330)，全长 880
+const BLADE_SCALE=1/880;
+const blade=new THREE.Group(); camera.add(blade);
+const temp=new THREE.Mesh(new THREE.BoxGeometry(.015,.035,.8), new THREE.MeshStandardMaterial({color:0xcfd8e6,metalness:.8,roughness:.25}));
+temp.position.z=-.45; blade.add(temp);
+loadModel('blade.glb', 1, m=>{ m.position.set(0,-3*BLADE_SCALE,-330*BLADE_SCALE); blade.remove(temp); blade.add(m); });
+export const bladeGroups=[blade];
 export function resetPlayer(){
   Object.assign(player,{ hp:PLAYER.hp, vy:0, y:0, cd:0, swing:1, hand:0, dodge:0, hurt:0, shake:0, airSlash:0, dodgeCd:0, healing:0, combo:-1, doubled:false, plunge:false, slow:1, noDodge:false, bound:false, invuln:0, stamina:PLAYER.stamina, rest:0, fall:0 });
   player.pos.set(0,0,14); player.yaw=player.pitch=0;
@@ -40,7 +40,7 @@ export function jump(){
   if(player.y===0) player.vy=PLAYER.jump;
   else if(player.airSlash>0 && !player.doubled){ Object.assign(player,{doubled:true,vy:PLAYER.jump,airSlash:0}); }
 }
-export function showBlades(on){ blades.forEach(b=>b.g.visible=on); }
+export function showBlades(on){ blade.visible=on; }
 export function dodge(){
   if(player.noDodge || player.dodgeCd>0 || player.stamina<PLAYER.dodgeCost) return;
   Object.assign(player,{ stamina:player.stamina-PLAYER.dodgeCost, dodge:PLAYER.dodgeTime, invuln:PLAYER.dodgeInvuln,
@@ -77,16 +77,13 @@ export function updatePlayer(dt, input){
   camera.rotation.set(player.pitch, player.yaw, f*1.25, 'YXZ');
 
   player.swing=Math.min(1,player.swing+dt/.34);
-  const t=player.swing, move=SWINGS[Math.max(0,player.combo)];
-  blades.forEach(({g,side})=>{
-    let o=ZERO;
-    if(move.sides.includes(side) && t<1){ // 蓄势 → 劈出 → 收刀
-      const [from,to,k]=t<.25?[ZERO,move.from,t/.25]:t<.65?[move.from,move.to,((t-.25)/.4)**.6]:[move.to,ZERO,(t-.65)/.35];
-      o=from.map((v,i)=>v+(to[i]-v)*k);
-    }
-    g.position.set(side*(.42+o[0]), -.34+o[1], -.7+o[2]);
-    g.rotation.set(.35+o[3], side*(.15+o[4]), side*o[5]);
-    if(player.plunge){ g.position.set(side*.1,-.2,-.65); g.rotation.set(-1.5,0,0); }
-  });
+  const t=player.swing, [from,to]=SWINGS[Math.max(0,player.combo)];
+  let o=IDLE;
+  if(player.plunge) o=PLUNGE_POSE;
+  else if(t<1){ // 蓄势 → 劈出 → 收刀
+    const [a,b,k]=t<.25?[IDLE,from,t/.25]:t<.62?[from,to,((t-.25)/.37)**.6]:[to,IDLE,(t-.62)/.38];
+    o=a.map((v,i)=>v+(b[i]-v)*k);
+  }
+  blade.position.set(o[0],o[1],o[2]); blade.rotation.set(o[3],o[4],o[5]);
   return landed;
 }

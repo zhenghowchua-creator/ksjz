@@ -114,11 +114,13 @@ export function flameWave(at,radius){ // 三层火浪由中心向外扩散
     glow.spawn({x:at.x+Math.cos(a)*r,y:.15,z:at.z+Math.sin(a)*r},i%2?0xff3a0a:0xff8a20,3,1,2.5,-1);
   }
 }
-const fires=[];
-export function bladeFire(group){ // 刀身常驻火焰
-  for(let i=0;i<7;i++){
-    const s=new THREE.Sprite(new THREE.SpriteMaterial({...glowMat(soft,i%2?0xff2a05:0xff6a12),opacity:.65}));
-    s.position.set(0,.02,-.28-i*.085); group.add(s); fires.push(s);
+const fires=[], EDGE=[[150,-12],[30,-18],[-90,-18],[-210,-11],[-330,0],[-425,20]]; // 模型刀身中线 [z,y]
+export function bladeFire(group){ // 沿刀身弧线贴火焰
+  for(let i=0;i<11;i++){
+    const t=i/10*(EDGE.length-1), n=Math.min(EDGE.length-2,Math.floor(t)), k=t-n;
+    const z=EDGE[n][0]+(EDGE[n+1][0]-EDGE[n][0])*k, y=EDGE[n][1]+(EDGE[n+1][1]-EDGE[n][1])*k;
+    const s=new THREE.Sprite(new THREE.SpriteMaterial({...glowMat(soft,i%2?0xff2a05:0xff6a12),opacity:.55}));
+    s.position.set(0,(y-3)/880,(z-330)/880); s.userData.y=s.position.y; group.add(s); fires.push(s);
   }
 }
-export const flickerBlades=()=>fires.forEach(s=>{ s.scale.set(.05+Math.random()*.035,.08+Math.random()*.07,1); s.position.y=.015+Math.random()*.02; });
+export const flickerBlades=on=>fires.forEach(s=>{ s.visible=on; s.scale.set(.04+Math.random()*.025,.055+Math.random()*.05,1); s.position.y=s.userData.y+Math.random()*.012; });

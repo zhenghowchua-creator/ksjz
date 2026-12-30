@@ -6,7 +6,7 @@ import { sfx, bgm, walk, countdown, setLoop } from './audio.js';
 
 import { gun, fire, updateGun, showGun, resetGun } from './gun.js';
 import { bag, updateItems, usePack, resetItems, cancelHeal } from './items.js';
-import { updateFx } from './fx.js';
+import { updateFx, goldRing } from './fx.js';
 import { updateFinale, resetFinale } from './finale.js';
 import { ult, updateUlt, resetUlt } from './ultimate.js';
 import { updateCompass } from './compass.js';
@@ -30,17 +30,19 @@ function setWeapon(w){
 }
 function useWeapon(){
   if(player.healing>0 || player.bound) return;
-  player.hurt=PLAYER.regenDelay; // 攻击后暂停回血
   if(weapon==='blade') attack(strike);
   else if(player.stamina>=GUN.staminaCost && fire()){ player.stamina-=GUN.staminaCost; player.rest=PLAYER.staminaDelay; }
 }
 const heal=()=>{ if(!player.bound) usePack(player); };
 function deal(n){
   if(over||boss.hp<=0) return;
-  if(damageBoss(n)){ popDamage(n); sparks({x:boss.pos.x,y:1.2,z:boss.pos.z},0xff5a4a,14); }
+  if(damageBoss(n)){ player.hurt=PLAYER.regenDelay; popDamage(n); sparks({x:boss.pos.x,y:1.2,z:boss.pos.z},0xff5a4a,14); }
+}
+function reflect(n){ // 格挡反弹：不飘数字，同样算造成伤害
+  if(damageBoss(n)) player.hurt=PLAYER.regenDelay;
 }
 function plungeImpact(){
-  flameWave(player.pos,PLUNGE.radius);
+  boss.hp>0 ? flameWave(player.pos,PLUNGE.radius) : goldRing(player.pos,PLUNGE.radius);
   if(Math.hypot(boss.pos.x-player.pos.x,boss.pos.z-player.pos.z)<PLUNGE.radius && boss.hp>0){
     sfx('blood2.mp3'); const n=Math.round((PLAYER.damage+Math.floor(Math.random()*6))*PLUNGE.multiplier);
     if(boss.state!=='transition'){ // 吸血并回体力
@@ -117,10 +119,10 @@ renderer.setAnimationLoop(now=>{
     const kx=keys.has('KeyD')-keys.has('KeyA'), ky=keys.has('KeyS')-keys.has('KeyW');
     if(updatePlayer(dt, ult.active?{x:0,y:0}:kx||ky?{x:kx,y:ky}:input)) plungeImpact();
     updateGun(dt, boss, deal); if(!over) updateItems(dt, player);
-    $('weapon').textContent=weapon==='blade'?'双刀':`沙鹰 ${gun.reload>0?'装弹中':gun.ammo}`;
+    $('weapon').textContent=weapon==='blade'?'长刀':`沙鹰 ${gun.reload>0?'装弹中':gun.ammo}`;
     $('pack').textContent=bag.cast>0?`医疗包 ${bag.packs}`:bag.cd>0?`冷却 ${Math.ceil(bag.cd)}`:`医疗包 ${bag.packs}`;
     updateUlt(dt, player); if(!ult.active) updateBoss(dt, player, onBossHit);
-    updateCompass(dt, player, onBossHit, damageBoss); collide(boss.pos,.5); // 反弹伤害不飘数字
+    updateCompass(dt, player, onBossHit, reflect); collide(boss.pos,.5); // 反弹伤害不飘数字
     $('boss').style.display=boss.hp>0?'':'none';
     updateWorld(dt); updateFx(dt); updateFinale(dt,player,boss);
     $('dodge').style.opacity=player.dodgeCd>0||player.stamina<PLAYER.dodgeCost?.35:1;

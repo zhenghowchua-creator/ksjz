@@ -43,4 +43,6 @@ nav{position:fixed;right:2vw;top:3vh}nav button{border-radius:4px;padding:6px 10
 #red.low{background:radial-gradient(ellipse at center,transparent 35%,#b0000066 70%,#a00000d9 100%);animation:pulse 2.4s ease-in-out infinite}
 @keyframes pulse{0%,100%{opacity:.4}50%{opacity:1}}
 #count{position:fixed;inset:0;display:grid;place-items:center;font-size:38vh;color:#ffb3b3;opacity:.28;pointer-events:none}
-#report{position:fixed;left:3vw;top:14vh;max-width:70vw;white-space:pre-wrap;z-index:10;background:#000d;border:1px solid #b9a97a;padding:10px;font-size:12px}
+#loading{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(#16243f,#05080f);letter-spacing:.15em}
+#loading h2{font-weight:400;font-size:30px}#loading .bar{width:50vw}#loadBar{width:0;background:linear-gradient(90deg,#3fa9ff,#bdefff)!important;transition:width .2s}
+#tip{margin-top:18px;max-width:80vw;text-align:center;font-size:14px;color:#b9a97a;letter-spacing:.05em}
