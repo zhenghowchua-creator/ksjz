@@ -19,7 +19,7 @@ export function fire(){
   if(gun.cd>0 || gun.reload>0) return;
   gun.cd=GUN.cooldown; gun.kick=1; gun.ammo--; sfx('deserteagle.mp3');
   const m=new THREE.Mesh(geo,mat), dir=camera.getWorldDirection(new THREE.Vector3());
-  m.position.copy(camera.position).addScaledVector(dir,.6); scene.add(m);
+  m.position.copy(camera.position).addScaledVector(dir,.6+(camera.userData.back??0)); m.position.y-=camera.userData.lift??0; scene.add(m);
   bullets.push({m,dir,life:1});
   if(!gun.ammo){ gun.reload=GUN.reload; sfx('reload.mp3'); }
   return true;

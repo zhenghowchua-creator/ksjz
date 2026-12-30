@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { boss, limbs } from './boss.js';
 import { bladeGroups, player } from './player.js';
+import { activeBlade } from './hero.js';
 import { trail, bladeFire, flickerBlades, crystals, updateVfx, fistCore, sparks, smoke, flame } from './vfx.js';
 
 const boneTrails=[0,1,2,3].map(()=>({ draw:trail(0x3fa9ff), prev:new THREE.Vector3() }));
@@ -21,7 +22,7 @@ export function updateEffects(dt){
       if(power>.5) sparks(b,0x6fd8ff,2);
     }
   });
-  const g=bladeGroups[0], fiery=boss.hp>0; // 只有猗窝座存活时刀才起火
+  const g=activeBlade(), fiery=boss.hp>0; // 只有猗窝座存活时刀才起火
   g.updateWorldMatrix(true,false);
   g.localToWorld(a.set(0,0,-.35)); g.localToWorld(b.set(0,.02,-.85));
   const swinging=g.visible && player.swing>.25 && player.swing<.65;

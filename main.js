@@ -18,6 +18,7 @@ import { initMenu, showMenu, hideMenu, settings } from './menu.js';
 import { cutin } from './video.js';
 import { sp, canUse, throwSpeaker, updateSpeaker, updateAfter, pauseSong, resumeSong, resetSpeaker } from './speaker.js';
 import './scenery.js';
+import { view, updateHero, followCamera, renderView, hideHero } from './hero.js';
 const $=id=>document.getElementById(id);
 const input={x:0,y:0}, keys=new Set();
 let running=false, over=true, stickId=null, lookId=null, last={};
@@ -99,6 +100,9 @@ press('speaker',()=>{
   updateCompass(0,player,onBossHit,reflect); // 打断罗针并清掉格挡圆圈
 }); press('dodge',dodge);
 $('pause').onclick=pauseToMenu;
+const toggleView=()=>{ view.third=!view.third; $('view').textContent=view.third?'第三人称':'第一人称'; };
+$('view').onclick=toggleView;
+addEventListener('keydown',e=>e.code==='KeyV'&&toggleView());
 initMenu({ newGame, resume:start, pause });
 document.addEventListener('visibilitychange',()=>document.hidden&&pauseToMenu());
 
@@ -155,6 +159,7 @@ renderer.setAnimationLoop(now=>{
     if(player.hp<=0||boss.hp<=0) setLoop(bgm,false);
     $('hp').style.width=player.hp/PLAYER.hp*100+'%'; $('bossHp').style.width=boss.hp/BOSS.hp*100+'%';
   } else if(!sp.active) updatePlayer(0,{x:0,y:0});
-  if(live) updateEffects(dt);
-  render();
+  if(live){ updateHero(dt,weapon==='blade'); followCamera(); updateEffects(dt); }
+  else if(sp.active) hideHero();
+  renderView(render,view.third&&!sp.active);
 });

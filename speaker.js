@@ -12,25 +12,40 @@ const song=new Audio('wobunanguo.aac');
 export const sp={ energy:0, used:false, active:false };
 
 const box=new THREE.Group(); box.visible=false; scene.add(box);
-loadModel('speaker.glb', .7, m=>box.add(m));
+loadModel('speaker.glb', 2.4, m=>box.add(m));
 // 家门口：放在远离海岛的位置
-const home=new THREE.Group(); home.position.x=200; scene.add(home);
+const home=new THREE.Group(); home.position.x=200; home.visible=false; // 只在过场里出现
+ scene.add(home);
 // 独立场景：home.png 作布景，1 像素≈1.55 厘米，门在 x=4
 const flat=(w,h,color,map)=>new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color,map,fog:false,toneMapped:false}));
 const art=new THREE.TextureLoader().load('home.png'); art.colorSpace=THREE.SRGBColorSpace;
 const backdrop=flat(18.6,10.5,0xcccccc,art); backdrop.position.set(0,4.8,-2.2);
 const sky=flat(80,40,0x8fbdf0); sky.position.set(0,8,-2.4);
-const road=flat(40,20,0x8b8d95); road.rotation.x=-Math.PI/2; road.position.z=7.8;
+const pave=document.createElement('canvas'); pave.width=pave.height=256;
+const g=pave.getContext('2d'); g.fillStyle='#5d5f66'; g.fillRect(0,0,256,256);
+for(let y=0;y<8;y++) for(let x=-1;x<4;x++){ g.fillStyle=`hsl(225,6%,${52+Math.random()*14}%)`; g.fillRect(x*64+(y%2)*32+2,y*32+2,60,28); }
+for(let i=0;i<900;i++){ g.fillStyle=Math.random()<.5?'#3d3f45':'#c4c6cc'; g.fillRect(Math.random()*256,Math.random()*256,2,2); }
+const paving=new THREE.CanvasTexture(pave); paving.colorSpace=THREE.SRGBColorSpace; paving.wrapS=paving.wrapT=THREE.RepeatWrapping; paving.repeat.set(20,10);
+const road=flat(40,20,0xffffff,paving); road.rotation.x=-Math.PI/2; road.position.z=7.8;
+const pebbles=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.035),new THREE.MeshStandardMaterial({color:0x8d877e,roughness:1}),260);
+const dummy=new THREE.Object3D();
+for(let i=0;i<260;i++){
+  dummy.position.set(4+(Math.random()-.5)*8,.015,Math.random()*11-2); dummy.rotation.set(Math.random()*3,Math.random()*3,0);
+  dummy.scale.set(.4+Math.random(),.3+Math.random()*.5,.4+Math.random()); dummy.updateMatrix(); pebbles.setMatrixAt(i,dummy.matrix);
+}
+home.add(pebbles);
 home.add(sky,backdrop,road);
 const DOOR=204, START=8;
 let hidden=[];
 function enter(){ // 隐藏原场景、界面和手中武器
+  home.visible=true; camera.userData.back=camera.userData.lift=0;
   hidden=[...scene.children,...camera.children].filter(o=>o.visible && o!==home && o!==boss.root && o!==camera && o!==hand && !o.isLight);
   hidden.forEach(o=>o.visible=false);
   document.body.classList.add('cine'); camera.fov=48; camera.updateProjectionMatrix();
   player.yaw=player.pitch=0;
 }
 function leave(){
+  home.visible=false;
   hidden.forEach(o=>o.visible=true); hidden=[];
   document.body.classList.remove('cine'); camera.fov=72; camera.updateProjectionMatrix();
 }
@@ -55,16 +70,19 @@ function lookAt(target,y){
   if(hidden.length){ player.yaw=clamp(player.yaw,-.25,.25); player.pitch=clamp(player.pitch,-.18,.18); camera.rotateY(player.yaw); camera.rotateX(player.pitch); }
   boss.root.rotation.y=Math.atan2(p.x-boss.pos.x,p.z-boss.pos.z);
 }
+function freeLook(){ // 投掷阶段视角自由
+  camera.position.set(player.pos.x,1.65,player.pos.z); camera.rotation.set(player.pitch,player.yaw,0,'YXZ');
+}
 export function updateSpeaker(dt){
   t+=dt;
   const k=1-Math.exp(-dt*10), mid=back.player.clone().lerp(back.boss,.5);
   if(stage==='throw'){
     const u=Math.min(1,t/1.2);
     box.position.lerpVectors(back.player,mid,u); box.position.y=1.4*(1-u)+Math.sin(u*Math.PI)*2; box.rotation.y+=dt*8*(1-u);
-    lookAt(box.position,box.position.y); poseBoss(POSES.guard,k);
+    freeLook(); poseBoss(POSES.guard,k);
     if(u===1){ player.shake=0; go('stare'); }
   } else if(stage==='stare'){
-    lookAt(mid,.4); poseBoss(POSES.rest,k);
+    freeLook(); poseBoss(POSES.rest,k);
     if(t-mark>2){ $('black').style.opacity=1; go('fade'); }
   } else if(stage==='fade'){
     if(t-mark>.5){
