@@ -37,7 +37,7 @@ function mesh(geo, color, x,y,z, map){
 const floor=stoneTexture(38); floor.repeat.set(12,12);
 const wall=stoneTexture(48); wall.repeat.set(3,3);
 export const ISLAND_R = 34;
-mesh(new THREE.CylinderGeometry(ISLAND_R+2,ISLAND_R-3,4,64), 0xffffff, 0,-2,0, floor);
+export const island=mesh(new THREE.CylinderGeometry(ISLAND_R+2,ISLAND_R-3,4,64), 0xffffff, 0,-2,0, floor);
 mesh(new THREE.PlaneGeometry(600,600).rotateX(-Math.PI/2), 0x0d3550, 0,-2.5,0).material.roughness=.25;
 // 大教堂
 const firstChurchPart=scene.children.length;
@@ -52,9 +52,10 @@ mesh(new THREE.BoxGeometry(3.4,5,.3), 0x3b2314, 0,2.5,-15.4);
 mesh(new THREE.TorusGeometry(1.5,.18,8,40), 0xd9b45b, 0,8,-15.4);
 export const churchPlaceholder=scene.children.slice(firstChurchPart);
 // 庭院石柱
+export const pillars=[];
 for(let i=0;i<14;i++){
   const a=i/14*Math.PI*2; if(Math.sin(a)<-.7) continue;
-  mesh(new THREE.CylinderGeometry(.45,.55,4,12), 0xffffff, Math.cos(a)*18,2,Math.sin(a)*18, wall);
+  pillars.push(mesh(new THREE.CylinderGeometry(.45,.55,4,12), 0xffffff, Math.cos(a)*18,2,Math.sin(a)*18, wall));
 }
 // 粉尘
 const dustPos=new Float32Array(900); for(let i=0;i<900;i++) dustPos[i]=(Math.random()-.5)*(i%3===1?8:50)+(i%3===1?4:0);

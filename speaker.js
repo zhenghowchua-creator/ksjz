@@ -4,6 +4,7 @@ import { BOSS, SPEAKER } from './config.js';
 import { scene, camera, loadModel } from './world.js';
 import { boss, poseBoss } from './boss.js';
 import { POSES, gait } from './poses.js';
+import { flash, sparks } from './vfx.js';
 import { sfx, volume } from './audio.js';
 import { visible } from './collision.js';
 const $=id=>document.getElementById(id);
@@ -14,21 +15,29 @@ const box=new THREE.Group(); box.visible=false; scene.add(box);
 loadModel('speaker.glb', .7, m=>box.add(m));
 // 家门口：放在远离海岛的位置
 const home=new THREE.Group(); home.position.x=200; scene.add(home);
-function part(w,h,d,color,x,y,z){
-  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color,roughness:.85}));
-  m.position.set(x,y,z); m.receiveShadow=true; home.add(m); return m;
+// 独立场景：home.png 作布景，1 像素≈1.55 厘米，门在 x=4
+const flat=(w,h,color,map)=>new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color,map,fog:false,toneMapped:false}));
+const art=new THREE.TextureLoader().load('home.png'); art.colorSpace=THREE.SRGBColorSpace;
+const backdrop=flat(18.6,10.5,0xcccccc,art); backdrop.position.set(0,4.8,-2.2);
+const sky=flat(80,40,0x8fbdf0); sky.position.set(0,8,-2.4);
+const road=flat(40,20,0x8b8d95); road.rotation.x=-Math.PI/2; road.position.z=7.8;
+home.add(sky,backdrop,road);
+const DOOR=204, START=8;
+let hidden=[];
+function enter(){ // 隐藏原场景、界面和手中武器
+  hidden=[...scene.children,...camera.children].filter(o=>o.visible && o!==home && o!==boss.root && o!==camera && o!==hand && !o.isLight);
+  hidden.forEach(o=>o.visible=false);
+  document.body.classList.add('cine'); camera.fov=48; camera.updateProjectionMatrix();
+  player.yaw=player.pitch=0;
 }
-part(14,.1,10,0x5a5560,0,-.05,0); part(9,5,.3,0xb9a48c,0,2.5,-2.2);           // 地面、外墙
-part(1.5,2.7,.1,0x4a2a1c,0,1.35,-2); part(.08,.08,.1,0xd9b45b,.5,1.3,-1.93); // 木门、把手
-part(2.4,.18,1,0x8a8580,0,.09,-1.6); part(1,.03,.5,0x6b3b2a,0,.2,-1.4);      // 台阶、鞋垫
-part(.4,.5,.1,0x2f4a63,1.4,1.5,-2); part(.45,.18,.05,0x223344,-1.2,1.9,-2);   // 信箱、门牌
-for(const x of [-2.2,2.3]){ part(.5,.45,.5,0x9a5a3c,x,.22,-1.6); part(.65,.6,.65,0x3f6b3a,x,.72,-1.6); }
-part(.25,.3,.2,0xffd9a0,1.1,2.5,-2).material.emissive.set(0xffa84a);
-const lamp=new THREE.PointLight(0xffb060,14,9); lamp.position.set(1,2.4,-1.4); home.add(lamp);
+function leave(){
+  hidden.forEach(o=>o.visible=true); hidden=[];
+  document.body.classList.remove('cine'); camera.fov=72; camera.updateProjectionMatrix();
+}
 const hand=new THREE.Mesh(new THREE.CapsuleGeometry(.05,.45,4,8).rotateX(Math.PI/2),new THREE.MeshStandardMaterial({color:0xd9a98a}));
 hand.visible=false; camera.add(hand);
 
-let t, stage, choice, mark, back, after=null, rest=0, player;
+let t, stage, choice, mark, back, after=null, rest=0, lastBeat=0, player;
 const go=s=>{ stage=s; mark=t; };
 const say=s=>$('sub').textContent=s;
 export const canUse=p=>boss.phase===3 && !sp.used && sp.energy>=SPEAKER.max && boss.hp>0 && p.hp>0 && p.y===0
@@ -41,8 +50,9 @@ export function throwSpeaker(p){
   song.muted=true; song.play().then(()=>{ if(stage!=='song') song.pause(); song.muted=false; }).catch(()=>{ song.muted=false; });
 }
 function lookAt(target,y){
-  const p=player.pos;
+  const p=player.pos, clamp=THREE.MathUtils.clamp;
   camera.position.set(p.x,1.65,p.z); camera.lookAt(target.x,y,target.z);
+  if(hidden.length){ player.yaw=clamp(player.yaw,-.25,.25); player.pitch=clamp(player.pitch,-.18,.18); camera.rotateY(player.yaw); camera.rotateX(player.pitch); }
   boss.root.rotation.y=Math.atan2(p.x-boss.pos.x,p.z-boss.pos.z);
 }
 export function updateSpeaker(dt){
@@ -58,13 +68,15 @@ export function updateSpeaker(dt){
     if(t-mark>2){ $('black').style.opacity=1; go('fade'); }
   } else if(stage==='fade'){
     if(t-mark>.5){
-      box.visible=false; player.pos.set(200,0,1); boss.pos.set(200,0,-.5);
+      enter(); box.visible=false; player.pos.set(DOOR,0,START); boss.pos.set(DOOR,0,-1.4);
       $('black').style.opacity=0; song.currentTime=0; song.volume=volume; song.play().catch(()=>{}); go('song');
     }
   } else {
     if(song.error){ choice='b'; finish(); return; } // 音频缺失时不卡死
     const s=song.currentTime, reach=choice && !(choice==='b' && t-mark>2);
-    lookAt(boss.pos,1.45); poseBoss(s>21 && !(choice==='b'&&!reach)?POSES.offer:POSES.rest,k*.5);
+    player.pos.z=START*(1-Math.min(1,s/20)); // 第 20 秒走到他面前
+    if(s<20) player.pos.y=0;
+    lookAt(boss.pos,1.45); if(s<20) camera.position.y+=Math.abs(Math.sin(s*5.5))*.04; poseBoss(s>21 && !(choice==='b'&&!reach)?POSES.offer:POSES.rest,k*.5);
     hand.visible=!!reach;
     if(reach) hand.position.set(.16,-.28,-.3-Math.min(.5,(t-mark)*.6));
     if(stage==='song'){
@@ -81,18 +93,23 @@ for(const c of ['a','b']) $('pick-'+c).onclick=()=>{
   choice=c; $('choice').style.display='none'; song.play().catch(()=>{}); go('play');
 };
 function finish(){
-  sp.active=false; hand.visible=false; $('black').style.opacity=$('still').style.opacity=0;
+  sp.active=false; leave(); player.yaw=Math.atan2(back.player.x-back.boss.x,back.player.z-back.boss.z); hand.visible=false; $('black').style.opacity=$('still').style.opacity=0;
   player.pos.copy(back.player); boss.pos.copy(back.boss);
   if(choice==='a'){ after='punish'; rest=5; boss.punishHp=boss.hp; boss.relic=true; }
-  else { after='flee'; rest=SPEAKER.flee; player.boost=SPEAKER.boost; }
+  else { boss.weak=true; after='flee'; rest=SPEAKER.flee; player.boost=SPEAKER.boost; }
 }
 export function updateAfter(dt){ // 过场结束后的脚本行为
   if(!after || boss.hp<=0){ after=null; return; }
   rest-=dt; const k=1-Math.exp(-dt*30);
   if(after==='punish'){
-    poseBoss(POSES[Math.floor(rest*9)%2?'selfL':'selfR'],k);
+    const beat=Math.floor((5-rest)/.16)%4; // 左拉开→砸脸→右拉开→砸脸
+    poseBoss(POSES[['windL','selfL','windR','selfR'][beat]],1-Math.exp(-dt*40));
+    if(beat!==lastBeat && beat%2){
+      const head=boss.pos.clone(); head.y=1.65;
+      flash(head,1.3); sparks(head,0xff5a4a,24); sparks(head,0xbdefff,14); sfx('akazapunch.mp3'); boss.flinch=.12;
+    }
+    lastBeat=beat;
     boss.hp=Math.max(0,boss.punishHp*rest/5);
-    if(Math.random()<dt*7) sfx('akazapunch.mp3');
     if(boss.hp<=0){ sfx('akazadead.aac'); after=null; }
   } else {
     const a=Math.atan2(boss.pos.x-player.pos.x,boss.pos.z-player.pos.z);
@@ -104,6 +121,7 @@ export function updateAfter(dt){ // 过场结束后的脚本行为
 export const pauseSong=()=>song.pause();
 export const resumeSong=()=>{ if(sp.active && (stage==='song'||stage==='play')) song.play().catch(()=>{}); };
 export function resetSpeaker(){
+  leave();
   Object.assign(sp,{energy:0,used:false,active:false}); after=null; boss.relic=false; song.pause();
   box.visible=hand.visible=false; $('black').style.opacity=$('still').style.opacity=0; $('choice').style.display='none';
 }

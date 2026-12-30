@@ -17,6 +17,7 @@ import { updateEffects } from './effects.js';
 import { initMenu, showMenu, hideMenu, settings } from './menu.js';
 import { cutin } from './video.js';
 import { sp, canUse, throwSpeaker, updateSpeaker, updateAfter, pauseSong, resumeSong, resetSpeaker } from './speaker.js';
+import './scenery.js';
 const $=id=>document.getElementById(id);
 const input={x:0,y:0}, keys=new Set();
 let running=false, over=true, stickId=null, lookId=null, last={};
@@ -153,7 +154,7 @@ renderer.setAnimationLoop(now=>{
     else if(!ult.active) $('taps').textContent='';
     if(player.hp<=0||boss.hp<=0) setLoop(bgm,false);
     $('hp').style.width=player.hp/PLAYER.hp*100+'%'; $('bossHp').style.width=boss.hp/BOSS.hp*100+'%';
-  } else updatePlayer(0,{x:0,y:0});
+  } else if(!sp.active) updatePlayer(0,{x:0,y:0});
   if(live) updateEffects(dt);
   render();
 });

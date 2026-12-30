@@ -20,13 +20,13 @@ let route=null, routeAge=0;
 export const boss={ pos:root.position, root, body };
 export const limbs=()=>rig?.limbs??[];
 export function resetBoss(){
-  Object.assign(boss,{ hp:BOSS.hp, state:'chase', t:.8, move:null, i:0, flinch:0, dead:0, stun:0, slow:0, ulted:false, phase:1, phaseTime:0, compassCd:MOVES.compass.first, intro:4, turned:0 });
+  Object.assign(boss,{ hp:BOSS.hp, state:'chase', t:.8, move:null, i:0, flinch:0, dead:0, weak:false, stun:0, slow:0, ulted:false, phase:1, phaseTime:0, compassCd:MOVES.compass.first, intro:4, turned:0 });
   boss.pos.set(0,0,-4); body.rotation.set(0,0,0); body.position.y=0; rig?.setArm(1);
 }
 export function damageBoss(n){ // 返回实际伤害，0 表示无效
   if(boss.hp<=0 || boss.state==='transition') return 0;
   boss.flinch=.1;
-  if(boss.phase===3) n=Math.round(n*SPEAKER.guard); // 80% 免伤
+  if(boss.phase===3 && !boss.weak) n=Math.round(n*SPEAKER.guard); // 80% 免伤
   const lock=boss.phase===1?BOSS.phaseLock:boss.phase===2?(boss.state==='compass'?.01:.001):0;
   boss.hp=Math.max(BOSS.hp*lock, boss.hp-n);
   if(boss.phase<3 && boss.hp<=BOSS.hp*(boss.phase===1?BOSS.phaseLock:.001)){ // 锁血，进下一阶段

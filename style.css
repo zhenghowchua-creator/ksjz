@@ -57,3 +57,4 @@ button:disabled{opacity:.35}
 #black,#still{position:fixed;inset:0;opacity:0;pointer-events:none;transition:opacity 1s}#black{background:#000}#still{width:100%;height:100%;object-fit:contain}
 #choice{display:none;position:fixed;left:0;right:0;top:55%;justify-content:center;gap:24px}#choice button{border-radius:2px;padding:12px 28px}
 #sub{white-space:pre-line;z-index:2}
+.cine #stick,.cine #attack,.cine #dodge,.cine #jump,.cine #hotbar,.cine #me,.cine #boss,.cine #cross{display:none!important}
