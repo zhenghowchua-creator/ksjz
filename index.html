@@ -9,11 +9,15 @@
 <div id="red"></div><div id="count"></div><div id="cast" class="bar thin" hidden><i></i></div>
 <div id="stick"><b></b></div>
 <button id="attack">斩</button><button id="dodge">闪</button><button id="jump">跃</button>
-<nav><button id="fx">光效 开</button><button id="pause">暂停</button><button id="full">全屏</button></nav>
+<nav><button id="settings">设置</button><button id="pause">暂停</button><button class="fs">全屏</button></nav>
 <div id="hotbar"><button id="pack">医疗包 0</button><button id="weapon">长刀</button></div>
 <div id="taps"></div><div id="sub"></div><div id="cross" hidden></div><button id="use">用钥匙开门</button>
 <div id="modal"><p>门扉之后，篇章未启。</p></div>
-<div id="menu"><h1>《诸神录》</h1><button id="start">进入</button></div>
-<div id="loading"><h2>拼命加载中</h2><div class="bar"><i id="loadBar"></i></div><span id="loadText">0%</span><p id="tip"></p></div>
+<div id="menu"><button class="fs corner">全屏</button><h1>《诸神录》</h1><p id="result"></p><button id="new">新游戏</button><button id="continue" disabled>继续游戏</button><button id="openSettings">设置</button><button id="openHelp">操作说明</button></div>
+<div id="panel"><div id="opts"><label>视角灵敏度<input id="sens" type="range" min="0.4" max="2" step="0.1" value="1"></label><label>音量<input id="vol" type="range" min="0" max="1" step="0.1" value="1"></label><button id="fx">光效 开</button></div>
+<p id="help">左侧摇杆移动，右侧空白处滑动转视角。<br>斩：挥刀　闪：冲刺并短暂无敌　跃：跳跃<br>空中挥刀后立刻跃为二段跳，最高点再斩为下落斩。<br>底部武器格上滑切换刀与枪。</p>
+<button id="toMenu">返回主菜单</button><button id="closePanel">关闭</button></div>
+<video id="cutin" playsinline preload="auto" src="https://huggingface.co/datasets/autbli/ksjz/resolve/main/luozhen.mp4"></video>
+<div id="loading"><button class="fs corner">全屏</button><h2>拼命加载中</h2><div class="bar"><i id="loadBar"></i></div><span id="loadText">0%</span><p id="tip"></p></div>
 <div id="rotate">请横屏游玩</div>
 <script type="module" src="main.js"></script></body></html>

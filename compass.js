@@ -6,6 +6,7 @@ import { boss, poseBoss, punchImpact } from './boss.js';
 import { POSES } from './poses.js';
 import { burst, marker } from './fx.js';
 import { crack, debris, sparks } from './vfx.js';
+import { cutin } from './video.js';
 import { sfx } from './audio.js';
 
 let gen=null, ctx, warn=null;
@@ -91,7 +92,9 @@ function* finale(){ // 第五式：音游格挡
   } finally { beats.forEach(b=>b.el.remove()); Object.assign(p,{ bound:false, noDodge:false }); }
 }
 function* sequence(){
-  yield* during(RASEN.stance,k=>{ boss.stance=Math.max(.001,k*RASEN.stance); pose('compass',6); }); boss.stance=0;
+  yield* during(.1,()=>pose('compass',6));
+  if(boss.phase===2) cutin.play();
+  yield* during(RASEN.stance,k=>{ if(k<1/3) ctx.player.shake=.22; boss.stance=Math.max(.001,k*RASEN.stance); pose('compass',6); }); boss.stance=0;
   const forms=boss.phase===1?[barrage,skyKick,fourSides]:[barrage,skyKick,meteor,fourSides];
   for(const form of forms.sort(()=>Math.random()-.5)){ yield* form(); yield* hold(.4,'guard'); }
   if(boss.phase===2) yield* finale();

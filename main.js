@@ -12,8 +12,10 @@ import { ult, updateUlt, resetUlt } from './ultimate.js';
 import { updateCompass } from './compass.js';
 import './church.js';
 import { collide } from './collision.js';
-import { render, sparks, flameWave, toggleBloom } from './vfx.js';
+import { render, sparks, flameWave } from './vfx.js';
 import { updateEffects } from './effects.js';
+import { initMenu, showMenu, hideMenu, settings } from './menu.js';
+import { cutin } from './video.js';
 const $=id=>document.getElementById(id);
 const input={x:0,y:0}, keys=new Set();
 let running=false, over=true, stickId=null, lookId=null, last={};
@@ -66,17 +68,20 @@ function onBossHit(n){
 }
 function end(text){
   over=true;
-  setTimeout(()=>{ running=false; setLoop(walk,false); $('start').textContent=text+'，再战'; $('menu').hidden=false; $('menu').style.display='flex'; },3000);
+  setTimeout(()=>{ running=false; setLoop(walk,false); showMenu(text,false); },3000);
 }
 function start(){
-  if(over){ resetPlayer(); resetBoss(); resetGun(); resetItems(); resetFinale(); resetUlt(); setWeapon('blade'); bgm.currentTime=0; $('sub').textContent=''; over=false; }
-  running=true; $('menu').style.display='none'; setLoop(bgm,true);
+  if(over){ resetPlayer(); resetBoss(); resetGun(); resetItems(); resetFinale(); resetUlt(); setWeapon('blade'); cutin.reset(); bgm.currentTime=0; $('sub').textContent=''; over=false; }
+  running=true; hideMenu();
+  if(cutin.active) cutin.resume(); else setLoop(bgm,true);
 }
-function pause(){
-  if(!running||over) return;
-  running=false; setLoop(countdown,false); setLoop(bgm,false); setLoop(walk,false);
-  $('start').textContent='继续'; $('menu').style.display='flex';
+function newGame(){ over=true; cutin.unlock(); start(); }
+function pause(){ // 返回是否真的暂停了
+  if(!running||over) return false;
+  running=false; ult.paused=true; cutin.pause(); setLoop(countdown,false); setLoop(bgm,false); setLoop(walk,false);
+  return true;
 }
+const pauseToMenu=()=>{ if(pause()) showMenu(); };
 const press=(id,fn)=>$(id).addEventListener('pointerdown',()=>running&&!over&&!ult.active&&fn());
 press('attack',useWeapon); press('pack',heal);
 let swipeY=null;
@@ -85,9 +90,9 @@ $('weapon').addEventListener('pointerup',e=>{
   if(running&&!over&&swipeY!==null&&swipeY-e.clientY>25) setWeapon(weapon==='blade'?'gun':'blade');
   swipeY=null;
 }); press('jump',jump); press('dodge',dodge);
-$('start').onclick=start; $('fx').onclick=()=>$('fx').textContent=toggleBloom()?'光效 开':'光效 关'; $('pause').onclick=pause;
-$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();
-document.addEventListener('visibilitychange',()=>document.hidden&&pause());
+$('pause').onclick=pauseToMenu;
+initMenu({ newGame, resume:start, pause });
+document.addEventListener('visibilitychange',()=>document.hidden&&pauseToMenu());
 
 function moveStick(e){
   const r=$('stick').getBoundingClientRect();
@@ -101,13 +106,13 @@ $('stick').onpointerup=$('stick').onpointercancel=releaseStick;
 $('look').onpointerdown=e=>{ lookId=e.pointerId; last=e; };
 $('look').onpointermove=e=>{
   if(e.pointerId!==lookId||!running||player.hp<=0) return;
-  player.yaw-=(e.clientX-last.clientX)*.006;
-  player.pitch=Math.max(-1.2,Math.min(1.2,player.pitch-(e.clientY-last.clientY)*.004)); last=e;
+  player.yaw-=(e.clientX-last.clientX)*.006*settings.sens;
+  player.pitch=Math.max(-1.2,Math.min(1.2,player.pitch-(e.clientY-last.clientY)*.004*settings.sens)); last=e;
 };
 $('look').onpointerup=$('look').onpointercancel=()=>lookId=null;
 addEventListener('keydown',e=>{
   keys.add(e.code); if(!running||over||ult.active) return;
-  if(e.code==='KeyJ') useWeapon(); if(e.code==='KeyQ') setWeapon(weapon==='blade'?'gun':'blade'); if(e.code==='KeyH') heal(); if(e.code==='Space') jump(); if(e.code==='ShiftLeft') dodge(); if(e.code==='Escape') pause();
+  if(e.code==='KeyJ') useWeapon(); if(e.code==='KeyQ') setWeapon(weapon==='blade'?'gun':'blade'); if(e.code==='KeyH') heal(); if(e.code==='Space') jump(); if(e.code==='ShiftLeft') dodge(); if(e.code==='Escape') pauseToMenu();
 });
 addEventListener('keyup',e=>keys.delete(e.code));
 
@@ -115,7 +120,9 @@ resetPlayer(); resetBoss();
 let prev=performance.now();
 renderer.setAnimationLoop(now=>{
   const dt=Math.min(.05,(now-prev)/1000); prev=now;
-  if(running){
+  ult.paused=!running;
+  const live=running&&!cutin.active;
+  if(live){
     const kx=keys.has('KeyD')-keys.has('KeyA'), ky=keys.has('KeyS')-keys.has('KeyW');
     if(updatePlayer(dt, ult.active?{x:0,y:0}:kx||ky?{x:kx,y:ky}:input)) plungeImpact();
     updateGun(dt, boss, deal); if(!over) updateItems(dt, player);
@@ -134,6 +141,6 @@ renderer.setAnimationLoop(now=>{
     if(player.hp<=0||boss.hp<=0) setLoop(bgm,false);
     $('hp').style.width=player.hp/PLAYER.hp*100+'%'; $('bossHp').style.width=boss.hp/BOSS.hp*100+'%';
   } else updatePlayer(0,{x:0,y:0});
-  if(running) updateEffects(dt);
+  if(live) updateEffects(dt);
   render();
 });

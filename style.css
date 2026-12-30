@@ -19,7 +19,7 @@ nav{position:fixed;right:2vw;top:3vh}nav button{border-radius:4px;padding:6px 10
 .dmg{position:fixed;pointer-events:none;font-size:24px;color:#ffe7a8;text-shadow:0 0 6px #000;animation:up .7s forwards}
 @keyframes up{to{transform:translateY(-50px);opacity:0}}
 #menu{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:radial-gradient(#1a2b47cc,#05080fee);z-index:5}
-#menu h1{font-size:44px;letter-spacing:.4em;font-weight:400}#start{border-radius:2px;padding:12px 48px}
+#menu h1{font-size:44px;letter-spacing:.4em;font-weight:400}
 #rotate{display:none;place-items:center;background:#05080f;z-index:9}
 @media (orientation:portrait){#rotate{display:grid}}
 #hotbar{position:fixed;left:50%;bottom:3vh;transform:translateX(-50%);display:flex;gap:10px}
@@ -46,3 +46,10 @@ nav{position:fixed;right:2vw;top:3vh}nav button{border-radius:4px;padding:6px 10
 #loading{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(#16243f,#05080f);letter-spacing:.15em}
 #loading h2{font-weight:400;font-size:30px}#loading .bar{width:50vw}#loadBar{width:0;background:linear-gradient(90deg,#3fa9ff,#bdefff)!important;transition:width .2s}
 #tip{margin-top:18px;max-width:80vw;text-align:center;font-size:14px;color:#b9a97a;letter-spacing:.05em}
+#menu{gap:10px}#menu h1{margin-bottom:6px}#result{min-height:1em;color:#b9a97a}
+#menu>button:not(.corner),#panel button{border-radius:2px;padding:8px 0;width:200px}
+button:disabled{opacity:.35}
+.corner{position:absolute;right:2vw;bottom:3vh;border-radius:4px;padding:5px 9px;font-size:12px}
+#panel{display:none;position:fixed;inset:0;z-index:7;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#05080ff2;text-align:center;line-height:1.9;font-size:14px}
+#opts{display:flex;flex-direction:column;align-items:center;gap:12px}#opts label{display:flex;gap:12px;align-items:center}
+#cutin{display:none;position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:4}

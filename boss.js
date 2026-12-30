@@ -67,12 +67,12 @@ export function updateBoss(dt, player, hit){
   }
   const k=1-Math.exp(-dt*24);
   const form=boss.hp>0 && boss.state==='compass'; // 只有罗针形态才有雪花
-  const dark=boss.stance>1 && boss.stance<2.2; // 架势：蓝 → 黑红 → 蓝
+  const dark=boss.stance>0 && boss.stance<=1; // 架势：先 1 秒红雪，再 2 秒蓝雪
   aura.visible=form && !dark; stanceAura.visible=form && dark;
   column.visible=form && !!boss.stance; column.position.set(boss.pos.x,.05,boss.pos.z); // 架势光柱跟随
-  column.scale.set(1.5,3.4+Math.sin(clock*9)*.3,1.5); column.material.color.set(dark?0xff0614:0x3fa9ff); column.material.opacity=dark?.6:.4;
-  stanceAura.position.set(boss.pos.x,.07,boss.pos.z); stanceAura.rotation.y-=dt*.8; stanceAura.scale.setScalar(4); aura.rotation.y+=dt*.6;
-  aura.scale.setScalar(4);
+  column.scale.set(2.75,3.4+Math.sin(clock*9)*.3,2.75); column.material.color.set(dark?0xff0614:0x3fa9ff); column.material.opacity=dark?.6:.4;
+  stanceAura.position.set(boss.pos.x,.07,boss.pos.z); stanceAura.rotation.y-=dt*.8; stanceAura.scale.setScalar(3); aura.rotation.y+=dt*.6;
+  aura.scale.setScalar(3); // 半径约 2.75，与光柱一致
   if(boss.hp<=0){
     boss.dead+=dt; const s=THREE.MathUtils.smoothstep(boss.dead,.6,2.2); // 先腿软，再瘫倒
     body.rotation.set(0,0,s*Math.PI/2); body.position.y=s*.2; poseBoss(POSES.limp,k*.25); return;
