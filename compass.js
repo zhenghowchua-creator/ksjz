@@ -92,12 +92,16 @@ function* finale(){ // 第五式：音游格挡
   } finally { beats.forEach(b=>b.el.remove()); Object.assign(p,{ bound:false, noDodge:false }); }
 }
 function* sequence(){
-  yield* during(.1,()=>pose('compass',6));
-  if(boss.phase===2) cutin.play();
+  if(boss.phase===2){ // 0.6 秒内把视角转向他，再放视频
+    const p=ctx.player, from=p.yaw; p.bound=true;
+    yield* during(.6,k=>{ const to=Math.atan2(P().x-boss.pos.x,P().z-boss.pos.z);
+      p.yaw=from+Math.atan2(Math.sin(to-from),Math.cos(to-from))*Math.min(1,k*1.5); p.pitch*=.85; face(); pose('compass',6); });
+    p.bound=false; cutin.play();
+  }
   yield* during(RASEN.stance,k=>{ if(k<1/3) ctx.player.shake=.22; boss.stance=Math.max(.001,k*RASEN.stance); pose('compass',6); }); boss.stance=0;
   const forms=boss.phase===1?[barrage,skyKick,fourSides]:[barrage,skyKick,meteor,fourSides];
   for(const form of forms.sort(()=>Math.random()-.5)){ yield* form(); yield* hold(.4,'guard'); }
-  if(boss.phase===2) yield* finale();
+  if(boss.phase>=2) yield* finale();
 }
 function cleanup(){
   gen.return(); gen=null;

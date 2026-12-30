@@ -12,7 +12,7 @@ const say=text=>$('sub').textContent=text;
 const go=(p,dur)=>{ phase=p; t=dur; };
 const zoom=f=>{ camera.fov=f; camera.updateProjectionMatrix(); };
 export function resetUlt(){ ult.active=false; ult.left=0; arm=1; zoom(72); $('taps').textContent=''; }
-addEventListener('pointerdown',()=>{ if(ult.active&&!ult.paused&&phase==='punch'&&!e.target.closest?.('nav,#menu,#panel')){ taps++; if(countdown.paused) countdown.play().catch(()=>{}); } },true);
+addEventListener('pointerdown',e=>{ if(ult.active&&!ult.paused&&phase==='punch'&&!e.target.closest?.('nav,#menu,#panel')){ taps++; if(countdown.paused) countdown.play().catch(()=>{}); } },true);
 
 export function updateUlt(dt, player){
   if(arm<1){ arm=Math.min(1,arm+dt/10); setArm(arm); }

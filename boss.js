@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { BOSS, MOVES, ULT } from './config.js';
+import { BOSS, MOVES, ULT, SPEAKER } from './config.js';
 import { scene, loadModel, ISLAND_R } from './world.js';
 import { bindRig } from './rig.js';
 import { POSES, blend, gait } from './poses.js';
 import { snowflake, redFlake, lightColumn } from './fx.js';
-import { visible, waypoint } from './nav.js';
+import { waypoint } from './nav.js';
+import { visible } from './collision.js';
 import { crack, airShock, debris, gust, windWave } from './vfx.js';
 import { sfx } from './audio.js';
 const say=t=>document.getElementById('sub').textContent=t;
@@ -22,25 +23,22 @@ export function resetBoss(){
   Object.assign(boss,{ hp:BOSS.hp, state:'chase', t:.8, move:null, i:0, flinch:0, dead:0, stun:0, slow:0, ulted:false, phase:1, phaseTime:0, compassCd:MOVES.compass.first, intro:4, turned:0 });
   boss.pos.set(0,0,-4); body.rotation.set(0,0,0); body.position.y=0; rig?.setArm(1);
 }
-export function damageBoss(n){
-  if(boss.hp<=0 || boss.state==='transition') return false;
+export function damageBoss(n){ // 返回实际伤害，0 表示无效
+  if(boss.hp<=0 || boss.state==='transition') return 0;
   boss.flinch=.1;
-  boss.hp=Math.max(boss.phase===1||boss.state==='compass'?BOSS.hp*BOSS.phaseLock:0, boss.hp-n); // 二阶段罗针中同样锁血
-  if(boss.phase===1 && boss.hp<=BOSS.hp*BOSS.phaseLock){ // 锁血，转二阶段
-    Object.assign(boss,{ phase:2, state:'transition', t:BOSS.refillTime, move:null, stun:0 });
-    sfx('akazavoice1.mp3'); say('来战！你可别死了，寿司郎。');
+  if(boss.phase===3) n=Math.round(n*SPEAKER.guard); // 80% 免伤
+  const lock=boss.phase===1?BOSS.phaseLock:boss.phase===2?(boss.state==='compass'?.01:.001):0;
+  boss.hp=Math.max(BOSS.hp*lock, boss.hp-n);
+  if(boss.phase<3 && boss.hp<=BOSS.hp*(boss.phase===1?BOSS.phaseLock:.001)){ // 锁血，进下一阶段
+    if(boss.phase===1){ sfx('akazavoice1.mp3'); say('来战！你可别死了，寿司郎。'); }
+    Object.assign(boss,{ phase:boss.phase+1, state:'transition', t:BOSS.refillTime, refill:(BOSS.hp-boss.hp)/BOSS.refillTime, move:null, stun:0 });
   }
   if(boss.hp<=0) sfx('akazadead.aac');
-  return true;
-}
-export const setArm=k=>rig?.setArm(k);
-export function poseBoss(target,k){ // 过场与战斗共用
-  blend(cur,target,k); rig?.apply(cur);
-  aura.position.set(boss.pos.x,.06,boss.pos.z);
+  return n;
 }
 function pickMove(d){
   const c=MOVES.compass;
-  if(boss.compassCd<=0 && d<=c.maxDist){ boss.compassCd=c.cooldown[boss.phase-1]; return c; }
+  if(boss.compassCd<=0 && d<=c.maxDist){ boss.compassCd=c.cooldown[Math.min(boss.phase,2)-1]; return c; }
   const list=Object.values(MOVES).filter(m=>m!==c && d<=m.maxDist && d>=(m.minDist??0));
   return list[Math.floor(Math.random()*list.length)];
 }
@@ -70,16 +68,16 @@ export function updateBoss(dt, player, hit){
   const dark=boss.stance>0 && boss.stance<=1; // 架势：先 1 秒红雪，再 2 秒蓝雪
   aura.visible=form && !dark; stanceAura.visible=form && dark;
   column.visible=form && !!boss.stance; column.position.set(boss.pos.x,.05,boss.pos.z); // 架势光柱跟随
-  column.scale.set(2.75,3.4+Math.sin(clock*9)*.3,2.75); column.material.color.set(dark?0xff0614:0x3fa9ff); column.material.opacity=dark?.6:.4;
-  stanceAura.position.set(boss.pos.x,.07,boss.pos.z); stanceAura.rotation.y-=dt*.8; stanceAura.scale.setScalar(3); aura.rotation.y+=dt*.6;
-  aura.scale.setScalar(3); // 半径约 2.75，与光柱一致
+  column.scale.set((boss.phase===1?3:4.2)*.92,3.4+Math.sin(clock*9)*.3,(boss.phase===1?3:4.2)*.92); column.material.color.set(dark?0xff0614:0x3fa9ff); column.material.opacity=dark?.6:.4;
+  stanceAura.position.set(boss.pos.x,.07,boss.pos.z); stanceAura.rotation.y-=dt*.8; const size=boss.phase===1?3:4.2; stanceAura.scale.setScalar(size); aura.rotation.y+=dt*.6;
+  aura.scale.setScalar(boss.phase===1?3:4.2); // 半径约 2.75，与光柱一致
   if(boss.hp<=0){
     boss.dead+=dt; const s=THREE.MathUtils.smoothstep(boss.dead,.6,2.2); // 先腿软，再瘫倒
     body.rotation.set(0,0,s*Math.PI/2); body.position.y=s*.2; poseBoss(POSES.limp,k*.25); return;
   }
   boss.flinch=Math.max(0,boss.flinch-dt); body.rotation.x=-boss.flinch*2;
   if(boss.state==='transition'){
-    boss.t-=dt; boss.hp=Math.min(BOSS.hp,boss.hp+BOSS.hp*(1-BOSS.phaseLock)*dt/BOSS.refillTime);
+    boss.t-=dt; boss.hp=Math.min(BOSS.hp,boss.hp+boss.refill*dt);
     if(Math.random()<dt*5) gust(boss.pos,0x8fe4ff);
     poseBoss(POSES.compass,k*.3);
     if(boss.t<=0){ say(''); Object.assign(boss,{ hp:BOSS.hp, state:'chase', t:.8, compassCd:MOVES.compass.first }); }
@@ -87,7 +85,7 @@ export function updateBoss(dt, player, hit){
   }
   if(boss.phase===2) boss.phaseTime+=dt;
   boss.compassCd-=dt;
-  if(boss.state==='compass') return; // 由 compass.js 接管
+  if(boss.state==='compass'||boss.state==='scripted') return; // 由 compass.js 接管
   if(boss.stun>0){ boss.stun-=dt; poseBoss(POSES.rest,k); return; }
   if(boss.slow>0){ boss.slow-=dt; dt*=ULT.slowRate; }
   const to=player.pos.clone().sub(boss.pos), d=to.length(); to.normalize();

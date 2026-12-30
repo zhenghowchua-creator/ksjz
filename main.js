@@ -1,4 +1,4 @@
-import { BOSS, PLAYER, PLUNGE, PACK, GUN } from './config.js';
+import { BOSS, PLAYER, PLUNGE, PACK, GUN, SPEAKER } from './config.js';
 import { scene, camera, renderer, updateWorld } from './world.js';
 import { player, resetPlayer, updatePlayer, attack, jump, dodge, hurtPlayer, showBlades } from './player.js';
 import { boss, resetBoss, updateBoss, damageBoss } from './boss.js';
@@ -16,6 +16,7 @@ import { render, sparks, flameWave } from './vfx.js';
 import { updateEffects } from './effects.js';
 import { initMenu, showMenu, hideMenu, settings } from './menu.js';
 import { cutin } from './video.js';
+import { sp, canUse, throwSpeaker, updateSpeaker, updateAfter, pauseSong, resumeSong, resetSpeaker } from './speaker.js';
 const $=id=>document.getElementById(id);
 const input={x:0,y:0}, keys=new Set();
 let running=false, over=true, stickId=null, lookId=null, last={};
@@ -38,7 +39,8 @@ function useWeapon(){
 const heal=()=>{ if(!player.bound) usePack(player); };
 function deal(n){
   if(over||boss.hp<=0) return;
-  if(damageBoss(n)){ player.hurt=PLAYER.regenDelay; popDamage(n); sparks({x:boss.pos.x,y:1.2,z:boss.pos.z},0xff5a4a,14); }
+  const done=damageBoss(n);
+  if(done){ player.hurt=PLAYER.regenDelay; if(boss.phase===3) sp.energy=Math.min(SPEAKER.max,sp.energy+1); popDamage(done); sparks({x:boss.pos.x,y:1.2,z:boss.pos.z},0xff5a4a,14); }
 }
 function reflect(n){ // 格挡反弹：不飘数字，同样算造成伤害
   if(damageBoss(n)) player.hurt=PLAYER.regenDelay;
@@ -71,25 +73,30 @@ function end(text){
   setTimeout(()=>{ running=false; setLoop(walk,false); showMenu(text,false); },3000);
 }
 function start(){
-  if(over){ resetPlayer(); resetBoss(); resetGun(); resetItems(); resetFinale(); resetUlt(); setWeapon('blade'); cutin.reset(); bgm.currentTime=0; $('sub').textContent=''; over=false; }
+  if(over){ resetPlayer(); resetBoss(); resetGun(); resetItems(); resetFinale(); resetUlt(); resetSpeaker(); setWeapon('blade'); cutin.reset(); bgm.currentTime=0; $('sub').textContent=''; over=false; }
   running=true; hideMenu();
-  if(cutin.active) cutin.resume(); else setLoop(bgm,true);
+  if(cutin.active) cutin.resume(); else if(sp.active) resumeSong(); else setLoop(bgm,true);
 }
 function newGame(){ over=true; cutin.unlock(); start(); }
 function pause(){ // 返回是否真的暂停了
   if(!running||over) return false;
-  running=false; ult.paused=true; cutin.pause(); setLoop(countdown,false); setLoop(bgm,false); setLoop(walk,false);
+  running=false; ult.paused=true; cutin.pause(); pauseSong(); setLoop(countdown,false); setLoop(bgm,false); setLoop(walk,false);
   return true;
 }
 const pauseToMenu=()=>{ if(pause()) showMenu(); };
-const press=(id,fn)=>$(id).addEventListener('pointerdown',()=>running&&!over&&!ult.active&&fn());
+const press=(id,fn)=>$(id).addEventListener('pointerdown',()=>running&&!over&&!ult.active&&!sp.active&&fn());
 press('attack',useWeapon); press('pack',heal);
 let swipeY=null;
 $('weapon').addEventListener('pointerdown',e=>{ swipeY=e.clientY; $('weapon').setPointerCapture(e.pointerId); });
 $('weapon').addEventListener('pointerup',e=>{
   if(running&&!over&&swipeY!==null&&swipeY-e.clientY>25) setWeapon(weapon==='blade'?'gun':'blade');
   swipeY=null;
-}); press('jump',jump); press('dodge',dodge);
+}); press('jump',jump);
+press('speaker',()=>{
+  if(!canUse(player)) return;
+  setLoop(bgm,false); setLoop(walk,false); releaseStick(); throwSpeaker(player);
+  updateCompass(0,player,onBossHit,reflect); // 打断罗针并清掉格挡圆圈
+}); press('dodge',dodge);
 $('pause').onclick=pauseToMenu;
 initMenu({ newGame, resume:start, pause });
 document.addEventListener('visibilitychange',()=>document.hidden&&pauseToMenu());
@@ -111,7 +118,7 @@ $('look').onpointermove=e=>{
 };
 $('look').onpointerup=$('look').onpointercancel=()=>lookId=null;
 addEventListener('keydown',e=>{
-  keys.add(e.code); if(!running||over||ult.active) return;
+  keys.add(e.code); if(!running||over||ult.active||sp.active) return;
   if(e.code==='KeyJ') useWeapon(); if(e.code==='KeyQ') setWeapon(weapon==='blade'?'gun':'blade'); if(e.code==='KeyH') heal(); if(e.code==='Space') jump(); if(e.code==='ShiftLeft') dodge(); if(e.code==='Escape') pauseToMenu();
 });
 addEventListener('keyup',e=>keys.delete(e.code));
@@ -121,8 +128,12 @@ let prev=performance.now();
 renderer.setAnimationLoop(now=>{
   const dt=Math.min(.05,(now-prev)/1000); prev=now;
   ult.paused=!running;
-  const live=running&&!cutin.active;
+  const live=running&&!cutin.active&&!sp.active;
+  if(running&&sp.active) updateSpeaker(dt);
   if(live){
+    updateAfter(dt);
+    $('speaker').hidden=boss.phase!==3||sp.used; $('speaker').style.opacity=canUse(player)?1:.45;
+    $('energy').style.width=sp.energy/SPEAKER.max*100+'%';
     const kx=keys.has('KeyD')-keys.has('KeyA'), ky=keys.has('KeyS')-keys.has('KeyW');
     if(updatePlayer(dt, ult.active?{x:0,y:0}:kx||ky?{x:kx,y:ky}:input)) plungeImpact();
     updateGun(dt, boss, deal); if(!over) updateItems(dt, player);
@@ -138,6 +149,8 @@ renderer.setAnimationLoop(now=>{
     $('red').style.opacity=player.hp<=0?.5:0;
     $('red').classList.toggle('low', player.hp>0 && player.hp<=PLAYER.hp*.18);
     $('count').textContent=ult.left>0?Math.ceil(ult.left):''; setLoop(countdown, ult.left>0);
+    if(boss.phase===3&&!sp.used&&boss.state==='transition') $('taps').textContent='获得道具：音响';
+    else if(!ult.active) $('taps').textContent='';
     if(player.hp<=0||boss.hp<=0) setLoop(bgm,false);
     $('hp').style.width=player.hp/PLAYER.hp*100+'%'; $('bossHp').style.width=boss.hp/BOSS.hp*100+'%';
   } else updatePlayer(0,{x:0,y:0});

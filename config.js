@@ -3,6 +3,7 @@ export const ASSET = n => `./${n}`;
 export const PLAYER = { hp:200, speed:6, damage:35, range:3.2, cooldown:.38, regenPct:.015, regenDelay:4, jump:7,
   stamina:100, staminaRegen:11, staminaDelay:1.3, dodgeCost:8, dodgeTime:.4, dodgeInvuln:.3, dodgeSpeed:12, dodgeCooldown:.15 };
 export const BOSS = { hp:4500, speed:5.5, runSpeed:11, height:1.9, phaseLock:.01, refillTime:5 };
+export const SPEAKER = { max:50, guard:.2, choiceAt:23.1, flee:20, boost:23 };
 export const ULT = { tapsMin:90, tapsMax:100, delay:5, stun:5, slowTime:10, slowRate:.2 };
 const g='guard';
 const K=['hookBack','chop'], T=['charge','thrust'];  // 手刀劈、手刀刺

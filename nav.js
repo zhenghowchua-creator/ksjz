@@ -1,11 +1,6 @@
 // Boss 绕墙寻路：1 米网格广度搜索
-import { nearWall } from './collision.js';
+import { nearWall, visible } from './collision.js';
 import { ISLAND_R } from './world.js';
-export function visible(a,b){
-  const n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/.3);
-  for(let i=1;i<n;i++) if(nearWall(a.x+(b.x-a.x)*i/n, a.z+(b.z-a.z)*i/n, .45)) return false;
-  return true;
-}
 export function waypoint(from,to){ // 返回下一个该走向的点
   const id=(x,z)=>x+','+z, start=[Math.round(from.x),Math.round(from.z)];
   const prev=new Map([[id(...start),null]]), queue=[start];

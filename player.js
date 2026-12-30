@@ -22,7 +22,7 @@ temp.position.z=-.45; blade.add(temp);
 loadModel('blade.glb', 1, m=>{ m.position.set(0,-3*BLADE_SCALE,-330*BLADE_SCALE); blade.remove(temp); blade.add(m); });
 export const bladeGroups=[blade];
 export function resetPlayer(){
-  Object.assign(player,{ hp:PLAYER.hp, vy:0, y:0, cd:0, swing:1, hand:0, dodge:0, hurt:0, shake:0, airSlash:0, dodgeCd:0, healing:0, combo:-1, doubled:false, plunge:false, slow:1, noDodge:false, bound:false, invuln:0, stamina:PLAYER.stamina, rest:0, fall:0 });
+  Object.assign(player,{ hp:PLAYER.hp, vy:0, y:0, cd:0, swing:1, hand:0, dodge:0, hurt:0, shake:0, airSlash:0, dodgeCd:0, healing:0, combo:-1, doubled:false, plunge:false, boost:0, slow:1, noDodge:false, bound:false, invuln:0, stamina:PLAYER.stamina, rest:0, fall:0 });
   player.pos.set(0,0,14); player.yaw=player.pitch=0;
 }
 export function attack(onHit){
@@ -57,14 +57,14 @@ export function updatePlayer(dt, input){
   let x=dead?0:input.x, z=dead?0:input.y;
   if(player.dodge>0 && !x && !z) z=-1;
   const speed=player.dodge>0?PLAYER.dodgeSpeed:PLAYER.speed*(player.healing>0?PACK.slow:1);
-  const rate=player.bound?0:player.slow;
+  const rate=player.bound?0:player.slow*(player.boost>0?2:1);
   player.pos.x+=(x*c+z*s)*speed*rate*dt; player.pos.z+=(z*c-x*s)*speed*rate*dt;
   player.pos.clampLength(0,ISLAND_R);
   const p=player.pos;
   collide(p,.35);
   player.vy-=20*dt; player.y=Math.max(0,player.y+player.vy*dt); let landed=false;
   if(!player.y){ player.vy=0; player.doubled=false; if(player.plunge){ player.plunge=false; player.shake=.35; landed=true; } }
-  for(const k of ['cd','dodge','hurt','shake','airSlash','dodgeCd','invuln','rest']) player[k]=Math.max(0,player[k]-dt);
+  for(const k of ['cd','dodge','hurt','shake','airSlash','dodgeCd','invuln','rest','boost']) player[k]=Math.max(0,player[k]-dt);
   if(!player.hurt && player.hp>0) player.hp=Math.min(PLAYER.hp,player.hp+PLAYER.hp*PLAYER.regenPct*dt);
   if(!player.rest) player.stamina=Math.min(PLAYER.stamina,player.stamina+PLAYER.staminaRegen*dt);
 
