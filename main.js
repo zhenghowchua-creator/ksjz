@@ -60,7 +60,7 @@ function plungeImpact(){
 function strike(){
   const dx=boss.pos.x-player.pos.x, dz=boss.pos.z-player.pos.z, d=Math.hypot(dx,dz);
   const facing=(-Math.sin(player.yaw)*dx-Math.cos(player.yaw)*dz)/(d||1);
-  if(boss.hp<=0 || d>PLAYER.range || facing<.6) return;
+  if(boss.hp<=0 || d>PLAYER.range || (!view.third && facing<.6)) return;
   const n=PLAYER.damage+Math.floor(Math.random()*6);
   sfx(Math.random()<.5?'blood1.mp3':'blood2.mp3'); deal(n);
 }
@@ -117,7 +117,7 @@ $('stick').onpointermove=e=>e.pointerId===stickId&&moveStick(e);
 $('stick').onpointerup=$('stick').onpointercancel=releaseStick;
 $('look').onpointerdown=e=>{ lookId=e.pointerId; last=e; };
 $('look').onpointermove=e=>{
-  if(e.pointerId!==lookId||!running||player.hp<=0) return;
+  if(e.pointerId!==lookId||!running||player.hp<=0||view.pinching) return;
   player.yaw-=(e.clientX-last.clientX)*.006*settings.sens;
   player.pitch=Math.max(-1.2,Math.min(1.2,player.pitch-(e.clientY-last.clientY)*.004*settings.sens)); last=e;
 };
@@ -159,7 +159,7 @@ renderer.setAnimationLoop(now=>{
     if(player.hp<=0||boss.hp<=0) setLoop(bgm,false);
     $('hp').style.width=player.hp/PLAYER.hp*100+'%'; $('bossHp').style.width=boss.hp/BOSS.hp*100+'%';
   } else if(!sp.active) updatePlayer(0,{x:0,y:0});
-  if(live){ updateHero(dt,weapon==='blade'); followCamera(); updateEffects(dt); }
+  if(live){ updateHero(dt,weapon==='blade',boss); followCamera(ult.active); updateEffects(dt); }
   else if(sp.active) hideHero();
   renderView(render,view.third&&!sp.active);
 });

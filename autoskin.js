@@ -4,11 +4,13 @@ const DEF=[['C_Hips_1',null,0,.48],['C_Spine_1','C_Hips_1',0,.55],['C_Spine_2','
   ['C_Neck_1','C_Spine_3',0,.84],['C_Head_End','C_Neck_1',0,1]];
 for(const [s,k] of [['L',1],['R',-1]]) DEF.push([s+'_UpperArm_1','C_Spine_3',.095*k,.80],[s+'_Forearm_1',s+'_UpperArm_1',.128*k,.64],[s+'_Hand_1',s+'_Forearm_1',.152*k,.50],
   [s+'_Thigh_1','C_Hips_1',.045*k,.47],[s+'_Calf_1',s+'_Thigh_1',.045*k,.27],[s+'_Foot_1',s+'_Calf_1',.045*k,.05]);
+for(const [s,k] of [['L',1],['R',-1]]) DEF.push([s+'_Grip',s+'_Hand_1',.158*k,.465]); // 指节，用来握剑
 const id=n=>DEF.findIndex(d=>d[0]===n), ramp=(v,a,b)=>THREE.MathUtils.smoothstep(v,a,b);
 function weight(x,y){
   const s=x>0?'L':'R', ax=Math.abs(x), edge=.085+(.8-y)*.12;
   if(y>.41 && y<.84 && ax>edge){
     if(y>.68) return ['C_Spine_3',s+'_UpperArm_1',ramp(ax,edge,edge+.025)];
+    if(y<.475) return [s+'_Hand_1',s+'_Grip',ramp(-y,-.475,-.455)];
     if(y>.52) return [s+'_Forearm_1',s+'_UpperArm_1',ramp(y,.61,.67)];
     return [s+'_Forearm_1',s+'_Hand_1',ramp(-y,-.52,-.48)];
   }
@@ -42,8 +44,14 @@ export function autoSkin(model){
     g.deleteAttribute('tangent'); g.applyMatrix4(o.matrixWorld); g.translate(-cx,-box.min.y,-cz); g.scale(1/H,1/H,1/H);
     const p=g.attributes.position, si=new Uint16Array(p.count*4), sw=new Float32Array(p.count*4);
     for(let i=0;i<p.count;i++){ const [a,b,t]=weight(p.getX(i),p.getY(i)); si.set([id(a),id(b)],i*4); sw.set([1-t,t],i*4); }
+    if(g.index){ // 去掉拖到地面远处的杂面（画面里的金色三角）
+      const src=g.index, keep=[], far=i=>Math.abs(p.getX(i))>.27||Math.abs(p.getZ(i))>.27;
+      for(let t=0;t<src.count;t+=3){ const tri=[src.getX(t),src.getX(t+1),src.getX(t+2)]; if(!tri.some(far)) keep.push(...tri); }
+      g.setIndex(keep);
+    }
     g.setAttribute('skinIndex',new THREE.BufferAttribute(si,4)); g.setAttribute('skinWeight',new THREE.BufferAttribute(sw,4));
     const m=new THREE.SkinnedMesh(g,o.material); m.castShadow=true; m.frustumCulled=false; group.add(m); m.bind(skeleton,m.matrixWorld);
   }
+  bones.L_Grip.rotation.z=-1.7; bones.R_Grip.rotation.z=1.7;
   return group;
 }

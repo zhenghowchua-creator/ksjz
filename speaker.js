@@ -2,8 +2,9 @@
 import * as THREE from 'three';
 import { BOSS, SPEAKER } from './config.js';
 import { scene, camera, loadModel } from './world.js';
-import { boss, poseBoss } from './boss.js';
+import { boss, poseBoss, limbs } from './boss.js';
 import { POSES, gait } from './poses.js';
+import { arm } from './grabarm.js';
 import { flash, sparks } from './vfx.js';
 import { sfx, volume } from './audio.js';
 import { visible } from './collision.js';
@@ -12,7 +13,7 @@ const song=new Audio('wobunanguo.aac');
 export const sp={ energy:0, used:false, active:false };
 
 const box=new THREE.Group(); box.visible=false; scene.add(box);
-loadModel('speaker.glb', 2.4, m=>box.add(m));
+loadModel('speaker1.glb', 1.3, m=>box.add(m));
 // 家门口：放在远离海岛的位置
 const home=new THREE.Group(); home.position.x=200; home.visible=false; // 只在过场里出现
  scene.add(home);
@@ -39,7 +40,7 @@ const DOOR=204, START=8;
 let hidden=[];
 function enter(){ // 隐藏原场景、界面和手中武器
   home.visible=true; camera.userData.back=camera.userData.lift=0;
-  hidden=[...scene.children,...camera.children].filter(o=>o.visible && o!==home && o!==boss.root && o!==camera && o!==hand && !o.isLight);
+  hidden=[...scene.children,...camera.children].filter(o=>o.visible && o!==home && o!==boss.root && o!==camera && o!==arm && !o.isLight);
   hidden.forEach(o=>o.visible=false);
   document.body.classList.add('cine'); camera.fov=48; camera.updateProjectionMatrix();
   player.yaw=player.pitch=0;
@@ -49,10 +50,8 @@ function leave(){
   hidden.forEach(o=>o.visible=true); hidden=[];
   document.body.classList.remove('cine'); camera.fov=72; camera.updateProjectionMatrix();
 }
-const hand=new THREE.Mesh(new THREE.CapsuleGeometry(.05,.45,4,8).rotateX(Math.PI/2),new THREE.MeshStandardMaterial({color:0xd9a98a}));
-hand.visible=false; camera.add(hand);
 
-let t, stage, choice, mark, back, after=null, rest=0, lastBeat=0, player;
+let t, stage, choice, mark, back, after=null, spot, rest=0, lastBeat=0, player;
 const go=s=>{ stage=s; mark=t; };
 const say=s=>$('sub').textContent=s;
 export const canUse=p=>boss.phase===3 && !sp.used && sp.energy>=SPEAKER.max && boss.hp>0 && p.hp>0 && p.y===0
@@ -62,6 +61,10 @@ export function throwSpeaker(p){
   back={ player:p.pos.clone(), boss:boss.pos.clone() };
   boss.state='scripted'; boss.move=null; boss.pos.y=0; say(''); sfx('xulivineboom.mp3');
   box.visible=true; go('throw');
+  // 落点放在两人连线的斜侧面，玩家能看清
+  const dx=back.boss.x-back.player.x, dz=back.boss.z-back.player.z, l=Math.hypot(dx,dz)||1;
+  const side=k=>new THREE.Vector3((back.player.x+back.boss.x)/2+dz/l*k,0,(back.player.z+back.boss.z)/2-dx/l*k);
+  spot=visible(back.player,side(2.4))?side(2.4):side(-2.4);
   song.muted=true; song.play().then(()=>{ if(stage!=='song') song.pause(); song.muted=false; }).catch(()=>{ song.muted=false; });
 }
 function lookAt(target,y){
@@ -73,16 +76,25 @@ function lookAt(target,y){
 function freeLook(){ // 投掷阶段视角自由
   camera.position.set(player.pos.x,1.65,player.pos.z); camera.rotation.set(player.pitch,player.yaw,0,'YXZ');
 }
+function reachArm(time){ // 伸手抓住手腕；选“放手”则抓一下再撇开
+  const wrist=limbs()[1]?.[1].getWorldPosition(new THREE.Vector3()); if(!wrist) return;
+  camera.updateMatrixWorld();
+  const from=camera.localToWorld(new THREE.Vector3(.3,-.45,-.35)), dir=wrist.clone().sub(from).normalize();
+  const r=THREE.MathUtils.smoothstep(time,0,.8), away=choice==='b'?THREE.MathUtils.smoothstep(time,1.4,1.9):0;
+  arm.position.lerpVectors(from,wrist.addScaledVector(dir,-.07),r);
+  arm.position.add(new THREE.Vector3(.5*away,-.25*away,0));
+  arm.lookAt(arm.position.clone().sub(dir)); arm.rotateY(-away*.9);
+}
 export function updateSpeaker(dt){
   t+=dt;
-  const k=1-Math.exp(-dt*10), mid=back.player.clone().lerp(back.boss,.5);
+  const k=1-Math.exp(-dt*10);
   if(stage==='throw'){
     const u=Math.min(1,t/1.2);
-    box.position.lerpVectors(back.player,mid,u); box.position.y=1.4*(1-u)+Math.sin(u*Math.PI)*2; box.rotation.y+=dt*8*(1-u);
+    box.position.lerpVectors(back.player,spot,u); box.position.y=(1-u)+Math.sin(u*Math.PI)*2.2; box.rotation.y+=dt*8*(1-u);
     freeLook(); poseBoss(POSES.guard,k);
     if(u===1){ player.shake=0; go('stare'); }
   } else if(stage==='stare'){
-    freeLook(); poseBoss(POSES.rest,k);
+    freeLook(); boss.root.rotation.y=Math.atan2(spot.x-boss.pos.x,spot.z-boss.pos.z); poseBoss(POSES.rest,k);
     if(t-mark>2){ $('black').style.opacity=1; go('fade'); }
   } else if(stage==='fade'){
     if(t-mark>.5){
@@ -92,11 +104,11 @@ export function updateSpeaker(dt){
   } else {
     if(song.error){ choice='b'; finish(); return; } // 音频缺失时不卡死
     const s=song.currentTime, reach=choice && !(choice==='b' && t-mark>2);
-    player.pos.z=START*(1-Math.min(1,s/20)); // 第 20 秒走到他面前
+    player.pos.z=START-(START+.35)*Math.min(1,s/20); // 第 20 秒走到他面前
     if(s<20) player.pos.y=0;
     lookAt(boss.pos,1.45); if(s<20) camera.position.y+=Math.abs(Math.sin(s*5.5))*.04; poseBoss(s>21 && !(choice==='b'&&!reach)?POSES.offer:POSES.rest,k*.5);
-    hand.visible=!!reach;
-    if(reach) hand.position.set(.16,-.28,-.3-Math.min(.5,(t-mark)*.6));
+    arm.visible=!!reach;
+    if(reach) reachArm(t-mark);
     if(stage==='song'){
       say(s>=6&&s<8?'你：（……）\n猗窝座：（……）':s>=21.5&&s<23.1?'猗窝座：“她很温柔。”':'');
       if(s>=SPEAKER.choiceAt){ song.pause(); say(''); $('choice').style.display='flex'; go('ask'); }
@@ -111,7 +123,7 @@ for(const c of ['a','b']) $('pick-'+c).onclick=()=>{
   choice=c; $('choice').style.display='none'; song.play().catch(()=>{}); go('play');
 };
 function finish(){
-  sp.active=false; leave(); player.yaw=Math.atan2(back.player.x-back.boss.x,back.player.z-back.boss.z); hand.visible=false; $('black').style.opacity=$('still').style.opacity=0;
+  sp.active=false; leave(); player.yaw=Math.atan2(back.player.x-back.boss.x,back.player.z-back.boss.z); arm.visible=false; $('black').style.opacity=$('still').style.opacity=0;
   player.pos.copy(back.player); boss.pos.copy(back.boss);
   if(choice==='a'){ after='punish'; rest=5; boss.punishHp=boss.hp; boss.relic=true; }
   else { boss.weak=true; after='flee'; rest=SPEAKER.flee; player.boost=SPEAKER.boost; }
@@ -141,5 +153,5 @@ export const resumeSong=()=>{ if(sp.active && (stage==='song'||stage==='play')) 
 export function resetSpeaker(){
   leave();
   Object.assign(sp,{energy:0,used:false,active:false}); after=null; boss.relic=false; song.pause();
-  box.visible=hand.visible=false; $('black').style.opacity=$('still').style.opacity=0; $('choice').style.display='none';
+  box.visible=arm.visible=false; $('black').style.opacity=$('still').style.opacity=0; $('choice').style.display='none';
 }
