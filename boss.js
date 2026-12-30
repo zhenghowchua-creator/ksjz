@@ -36,6 +36,11 @@ export function damageBoss(n){ // 返回实际伤害，0 表示无效
   if(boss.hp<=0) sfx('akazadead.aac');
   return n;
 }
+export const setArm=k=>rig?.setArm(k);
+export function poseBoss(target,k){ // 过场与战斗共用
+  blend(cur,target,k); rig?.apply(cur);
+  aura.position.set(boss.pos.x,.06,boss.pos.z);
+}
 function pickMove(d){
   const c=MOVES.compass;
   if(boss.compassCd<=0 && d<=c.maxDist){ boss.compassCd=c.cooldown[Math.min(boss.phase,2)-1]; return c; }
