@@ -1,8 +1,8 @@
 // 驱动 akaza.glb 原有骨骼（不新建骨架）
 import * as THREE from 'three';
 const Q=()=>new THREE.Quaternion(), V=()=>new THREE.Vector3();
-export function bindRig(model,root,height){
-  const find=n=>{ let r; model.traverse(o=>{ if(!r && o.isBone && new RegExp(`^${n}_\\d+$`).test(o.name)) r=o; }); if(!r) console.warn('缺少骨骼',n); return r; };
+export function bindRig(model,root,height,rename=n=>n){
+  const find=n=>{ let r; model.traverse(o=>{ if(!r && o.isBone && new RegExp(`^${rename(n)}_\\d+$`).test(o.name)) r=o; }); if(!r) console.warn('缺少骨骼',n); return r; };
   const b={ hips:find('C_Hips_1'), neck:find('C_Neck_1'), head:find('C_Head_End'), spine:[1,2,3].map(i=>find('C_Spine_'+i)) };
   for(const s of ['L','R']) for(const [k,n] of [['upper','UpperArm'],['fore','Forearm'],['hand','Hand'],['thigh','Thigh'],['calf','Calf'],['foot','Foot']]) b[k+s]=find(`${s}_${n}_1`);
   if(Object.values(b).flat().some(x=>!x)) return null;

@@ -18,7 +18,8 @@ import { initMenu, showMenu, hideMenu, settings } from './menu.js';
 import { cutin } from './video.js';
 import { sp, canUse, throwSpeaker, updateSpeaker, updateAfter, pauseSong, resumeSong, resetSpeaker } from './speaker.js';
 import './scenery.js';
-import { view, updateHero, followCamera, renderView, hideHero } from './hero.js';
+import { updateHero, hideHero } from './hero.js';
+import { view, updateCamera, renderView } from './camera.js';
 const $=id=>document.getElementById(id);
 const input={x:0,y:0}, keys=new Set();
 let running=false, over=true, stickId=null, lookId=null, last={};
@@ -112,9 +113,12 @@ function moveStick(e){
   input.x=x/l; input.y=y/l; $('stick').firstChild.style.transform=`translate(${input.x*35}px,${input.y*35}px)`;
 }
 function releaseStick(){ stickId=null; input.x=input.y=0; $('stick').firstChild.style.transform=''; }
-$('stick').onpointerdown=e=>{ stickId=e.pointerId; $('stick').setPointerCapture(e.pointerId); moveStick(e); };
-$('stick').onpointermove=e=>e.pointerId===stickId&&moveStick(e);
-$('stick').onpointerup=$('stick').onpointercancel=releaseStick;
+const zone=$('zone'), stick=$('stick'); // 浮动摇杆：按哪儿出现在哪儿
+zone.onpointerdown=e=>{ stickId=e.pointerId; zone.setPointerCapture(e.pointerId); Object.assign(stick.style,{ left:e.clientX-60+'px', top:e.clientY-60+'px', bottom:'auto' }); moveStick(e); };
+zone.onpointermove=e=>e.pointerId===stickId&&moveStick(e);
+zone.onpointerup=zone.onpointercancel=()=>{ releaseStick(); Object.assign(stick.style,{ left:'', top:'', bottom:'' }); };
+$('lock').onclick=()=>{ view.locked=!view.locked; $('lock').classList.toggle('on',view.locked); };
+addEventListener('keydown',e=>e.code==='KeyR'&&$('lock').click());
 $('look').onpointerdown=e=>{ lookId=e.pointerId; last=e; };
 $('look').onpointermove=e=>{
   if(e.pointerId!==lookId||!running||player.hp<=0||view.pinching) return;
@@ -159,7 +163,7 @@ renderer.setAnimationLoop(now=>{
     if(player.hp<=0||boss.hp<=0) setLoop(bgm,false);
     $('hp').style.width=player.hp/PLAYER.hp*100+'%'; $('bossHp').style.width=boss.hp/BOSS.hp*100+'%';
   } else if(!sp.active) updatePlayer(0,{x:0,y:0});
-  if(live){ updateHero(dt,weapon==='blade',boss); followCamera(ult.active); updateEffects(dt); }
+  if(live){ updateHero(dt,weapon==='blade',boss); updateCamera(dt,ult.active,boss); updateEffects(dt); }
   else if(sp.active) hideHero();
   renderView(render,view.third&&!sp.active);
 });

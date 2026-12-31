@@ -1,81 +1,79 @@
-// 第三人称的玩家角色：动作、手中刀、跟随镜头
+// 第三人称主角（Tifa）：加载、握拳、按状态播放动画
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { scene, camera, loadModel } from './world.js';
+import { scene, loadModel } from './world.js';
 import { player, bladeGroups } from './player.js';
-import { autoSkin } from './autoskin.js';
 import { bindRig } from './rig.js';
-import { POSES, blend, gait } from './poses.js';
+import { blend } from './poses.js';
+import { IDLE, heroPose } from './clips.js';
+import { view } from './camera.js';
 import { bladeFire } from './vfx.js';
-import { nearWall } from './collision.js';
 import { track } from './loading.js';
 
-export const view={ third:false, dist:2.6, pinching:false };
-const zoom=d=>view.dist=THREE.MathUtils.clamp(d,1.4,7), touches=new Map(); let span=0;
-const look=document.getElementById('look'), gap=()=>{ const [a,b]=[...touches.values()]; return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY); };
-addEventListener('wheel',e=>view.third&&zoom(view.dist+e.deltaY*.004));
-look.addEventListener('pointerdown',e=>{ touches.set(e.pointerId,e); if(touches.size===2){ span=gap(); view.pinching=true; } });
-look.addEventListener('pointermove',e=>{ // 双指缩放
-  if(!touches.has(e.pointerId)) return; touches.set(e.pointerId,e);
-  if(touches.size===2 && view.third){ const now=gap(); zoom(view.dist*span/Math.max(20,now)); span=now; }
-});
-for(const n of ['pointerup','pointercancel']) look.addEventListener(n,e=>{ touches.delete(e.pointerId); if(!touches.size) view.pinching=false; });
 const root=new THREE.Group(), body=new THREE.Group(), sword=new THREE.Group(); root.add(body); scene.add(root,sword);
 root.visible=sword.visible=false;
 loadModel('blade.glb',1,m=>{ m.position.set(0,-3/880,-330/880); sword.add(m); }); bladeFire(sword);
-let rig, hand, grip, heading=Math.PI, phase=0, cur={...POSES.heroIdle}; const prev=new THREE.Vector3();
-const task=track(4), loader=new GLTFLoader();
-loader.load('https://huggingface.co/datasets/autbli/ksjz/resolve/main/zhujue-reduced.glb', gltf=>{
-  const {parser}=gltf; // three.js 不支持此模型的旧式材质，手动接回贴图
+const NAMES={ C_Hips_1:'C_Hip_a', C_Neck_1:'C_Neck_a', C_Head_End:'C_Head_a', C_Spine_1:'C_Spine_a', C_Spine_2:'C_Spine_b', C_Spine_3:'C_Spine_c' };
+for(const s of ['L','R']) Object.entries({ UpperArm:'UpperArm', Forearm:'Forearm', Hand:'Hand', Thigh:'UpperLeg', Calf:'Foreleg', Foot:'Foot' })
+  .forEach(([a,b])=>NAMES[`${s}_${a}_1`]=`${s}_${b}_a`);
+const byName=(model,n)=>{ let r; model.traverse(o=>{ if(!r && o.isBone && new RegExp(`^${n}_\\d+$`).test(o.name)) r=o; }); return r; };
+function makeFist(model,s){
+  const at=o=>o.getWorldPosition(new THREE.Vector3()), f=n=>['a','b','c'].map(k=>byName(model,`${s}_${n}_${k}`)).filter(Boolean);
+  const index=f('Index')[0], pinky=f('Pinky')[0], middle=f('Middle')[0], hand=byName(model,`${s}_Hand_a`);
+  if(!index||!pinky||!middle||!hand) return;
+  model.updateWorldMatrix(true,true);
+  const palm=new THREE.Vector3().crossVectors(at(pinky).sub(at(index)),at(middle).sub(at(hand))).normalize();
+  if(palm.x*at(hand).x>0) palm.negate(); // A 字站姿时掌心朝向身体
+  for(const name of ['Index','Middle','Ring','Pinky','Thumb']){
+    const seg=f(name); if(seg.length<2) continue;
+    const axis=new THREE.Vector3().crossVectors(at(seg[1]).sub(at(seg[0])).normalize(),palm).normalize();
+    seg.forEach((bone,i)=>{
+      const turn=new THREE.Quaternion().setFromAxisAngle(axis,name==='Thumb'?.4:[1.15,1.45,1.1][i]);
+      const world=turn.multiply(bone.getWorldQuaternion(new THREE.Quaternion()));
+      bone.quaternion.copy(bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world)); bone.updateWorldMatrix(false,true);
+    });
+  }
+}
+let rig, grip, heading=Math.PI, phase=0, time=0, land=0, flinch=0, lastHp=0, wasAir=false, cur={...IDLE};
+const prev=new THREE.Vector3(), task=track(4), loader=new GLTFLoader();
+loader.load('https://huggingface.co/datasets/autbli/ksjz/resolve/main/tifa.glb', gltf=>{
+  const {parser}=gltf; // 旧式材质手动接回贴图
   gltf.scene.traverse(o=>{
-    const i=o.isMesh&&parser.associations.get(o.material)?.materials;
+    if(!o.isMesh) return; o.castShadow=true; o.frustumCulled=false;
+    const i=parser.associations.get(o.material)?.materials;
     const tex=parser.json.materials?.[i]?.extensions?.KHR_materials_pbrSpecularGlossiness?.diffuseTexture;
     if(!tex) return;
-    const mat=o.material; mat.metalness=0; mat.roughness=.8;
+    const mat=o.material; mat.metalness=0; mat.roughness=.75;
     parser.getDependency('texture',tex.index).then(t=>{ t.colorSpace=THREE.SRGBColorSpace; mat.map=t; mat.color.set(0xffffff); mat.needsUpdate=true; });
   });
-  const skinned=autoSkin(gltf.scene); body.add(skinned); rig=bindRig(skinned,body,1.75);
-  hand=skinned.getObjectByName('R_Hand_1_0'); grip=skinned.getObjectByName('R_Grip_0'); task.done();
+  body.add(gltf.scene); rig=bindRig(gltf.scene,body,1.55,n=>NAMES[n]??n);
+  makeFist(gltf.scene,'L'); makeFist(gltf.scene,'R');
+  grip=byName(gltf.scene,'R_Weapon_a')??byName(gltf.scene,'R_Hand_a'); task.done();
 }, e=>e.total&&task.progress(e.loaded/e.total), ()=>task.done());
 
 export const activeBlade=()=>view.third?sword:bladeGroups[0];
+export const hideHero=()=>{ root.visible=sword.visible=false; };
 export function updateHero(dt, armed, enemy){
   root.visible=view.third; sword.visible=view.third&&armed;
-  const dx=player.pos.x-prev.x, dz=player.pos.z-prev.z, speed=Math.hypot(dx,dz)/Math.max(dt,.001); prev.copy(player.pos);
+  const dx=player.pos.x-prev.x, dz=player.pos.z-prev.z, speed=Math.min(12,Math.hypot(dx,dz)/Math.max(dt,.001)); prev.copy(player.pos);
+  const air=player.y>0;
+  if(wasAir&&!air) land=1; wasAir=air;
+  if(player.hp<lastHp) flinch=.22; lastHp=player.hp;
+  land=Math.max(0,land-dt*4); flinch-=dt; time+=dt;
   if(!view.third) return;
-  let pose=POSES.heroIdle;
-  if(player.hp<=0) pose=POSES.rest;
-  else if(player.plunge) pose=POSES.heroPlunge;
-  else if(player.swing<1){ const n=Math.max(0,player.combo)%3; pose=POSES[(player.swing<.3?['heroWindA','heroWindB','heroWindC']:['heroCutA','heroCutB','heroCutC'])[n]]; }
-  else if(player.dodge>0) pose=POSES.heroDash;
-  else if(player.y>0) pose=POSES.heroJump;
-  else if(speed>.5){ phase+=dt*(speed>4?12:8); const g=gait(phase,speed>4); pose={ ...POSES.heroIdle, lL:g.lL,sL:g.sL,lR:g.lR,sR:g.sR, aL:g.aL,fL:g.fL, lean:g.lean, crouch:g.crouch, twist:g.twist }; }
-  blend(cur,pose,1-Math.exp(-dt*(player.swing<1?32:16))); rig?.apply(cur);
-  root.position.set(player.pos.x,player.y,player.pos.z); // 朝向：攻击时面向敌人或镜头前方，移动时面向移动方向，静止时保持
-  const attacking=player.swing<1||!armed&&player.hurt>0, ex=enemy.pos.x-player.pos.x, ez=enemy.pos.z-player.pos.z;
-  const target=attacking?(enemy.hp>0&&Math.hypot(ex,ez)<6?Math.atan2(ex,ez):player.yaw+Math.PI):speed>.5?Math.atan2(dx,dz):heading;
-  heading+=Math.atan2(Math.sin(target-heading),Math.cos(target-heading))*(1-Math.exp(-dt*14));
-  root.rotation.y=heading;
-  body.rotation.x=-player.fall*Math.PI/2;
-  if(hand){
-    hand.getWorldPosition(sword.position); sword.position.lerp(grip.getWorldPosition(new THREE.Vector3()),.8); // 剑柄放进掌心
+  phase+=dt*Math.min(13,speed*2.1); // 步频随速度，减少滑步
+  const pose=heroPose({ dead:player.hp<=0, plunge:player.plunge, swing:player.swing, combo:Math.max(0,player.combo),
+    hurt:flinch, dash:player.dodge>0, air, vy:player.vy, land, speed, phase, time });
+  blend(cur,pose,1-Math.exp(-dt*(player.swing<1?38:14))); rig?.apply(cur);
+  // 朝向：攻击面向敌人或镜头前方，移动面向移动方向，静止保持
+  const ex=enemy.pos.x-player.pos.x, ez=enemy.pos.z-player.pos.z;
+  const target=player.swing<1||!armed&&player.hurt>0 ? (enemy.hp>0&&Math.hypot(ex,ez)<6?Math.atan2(ex,ez):player.yaw+Math.PI) : speed>.5?Math.atan2(dx,dz):heading;
+  const turn=Math.atan2(Math.sin(target-heading),Math.cos(target-heading))*(1-Math.exp(-dt*14));
+  heading+=turn; root.position.set(player.pos.x,player.y,player.pos.z); root.rotation.set(0,heading,0);
+  body.rotation.set(-player.fall*player.fall*Math.PI/2,0,-THREE.MathUtils.clamp(turn*speed*.25,-.18,.18)); // 转弯时身体内倾
+  if(grip){
+    root.updateWorldMatrix(true,true); grip.getWorldPosition(sword.position);
     const dir=new THREE.Vector3(...cur.sw).normalize().applyQuaternion(root.quaternion);
     sword.lookAt(sword.position.clone().sub(dir));
   }
-}
-export function followCamera(cinematic){
-  camera.userData.back=camera.userData.lift=0;
-  const fov=view.third?60:72;
-  if(!cinematic && camera.fov!==fov){ camera.fov=fov; camera.updateProjectionMatrix(); }
-  if(!view.third) return;
-  const dir=new THREE.Vector3(0,0,-1).applyEuler(camera.rotation);
-  const eye=new THREE.Vector3(player.pos.x,1.65+player.y,player.pos.z);
-  let d=.5; while(d<view.dist && !nearWall(eye.x-dir.x*d,eye.z-dir.z*d,.3)) d+=.25; // 镜头不穿墙
-  camera.position.copy(eye).addScaledVector(dir,-d); camera.position.y=Math.max(.4,camera.position.y+.35);
-  Object.assign(camera.userData,{ back:d, lift:.35 });
-}
-export const hideHero=()=>{ root.visible=sword.visible=false; }; // 音响过场固定第一人称
-export function renderView(render,hide){ // 第三人称时隐藏第一人称手中武器
-  const shown=hide?camera.children.filter(c=>c.visible):[];
-  shown.forEach(c=>c.visible=false); render(); shown.forEach(c=>c.visible=true);
 }
