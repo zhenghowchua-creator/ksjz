@@ -58,6 +58,3 @@ button:disabled{opacity:.35}
 #choice{display:none;position:fixed;left:0;right:0;top:55%;justify-content:center;gap:24px}#choice button{border-radius:2px;padding:12px 28px}
 #sub{white-space:pre-line;z-index:2}
 .cine #stick,.cine #attack,.cine #dodge,.cine #jump,.cine #hotbar,.cine #me,.cine #boss,.cine #cross{display:none!important}
-#zone{position:fixed;left:0;bottom:0;width:40vw;height:72vh}#stick{pointer-events:none}
-#lock{position:fixed;right:calc(3vw + 80px);bottom:calc(10vh + 100px);width:46px;height:46px}#lock.on{border-color:#8fe4ff;box-shadow:0 0 14px #3fa9ff}
-.cine #lock,.cine #zone{display:none!important}

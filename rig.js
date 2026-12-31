@@ -45,6 +45,8 @@ export function bindRig(model,root,height,rename=n=>n){
       for(const s of ['L','R']) hands[s].forEach(([o,open,fist])=>o.quaternion.copy(p['o'+s]>.5?open:fist)); // 手刀时张开
       rest.forEach(([o,q])=>o.quaternion.copy(q)); b.hips.position.copy(hipsHome); root.updateWorldMatrix(true,true);
       const drop=at(b.hips); drop.y-=p.crouch*height; b.hips.position.copy(b.hips.parent.worldToLocal(root.localToWorld(drop))); b.hips.updateWorldMatrix(false,true);
+      turn(b.hips,Q().setFromEuler(new THREE.Euler(0,p.hip||0,p.sway||0))); // 胯部先动
+      b.spine.forEach(s=>turn(s,Q().setFromEuler(new THREE.Euler(0,0,-(p.sway||0)/2))));
       b.spine.forEach(s=>turn(s,Q().setFromEuler(new THREE.Euler(p.lean/3,p.twist/3,0,'YXZ'))));
       turn(b.neck,Q().setFromEuler(new THREE.Euler(-p.lean*.6,-p.twist*.8,0)));
       const body=Q().setFromEuler(new THREE.Euler(p.lean*.4,p.twist,0,'YXZ'));

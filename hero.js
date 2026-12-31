@@ -35,6 +35,7 @@ function makeFist(model,s){
   }
 }
 let rig, grip, heading=Math.PI, phase=0, time=0, land=0, flinch=0, lastHp=0, wasAir=false, cur={...IDLE};
+const torso={ lean:0, twist:0, vl:0, vt:0 }; // 腰背弹簧：滞后并略微过冲，避免僵硬
 const prev=new THREE.Vector3(), task=track(4), loader=new GLTFLoader();
 loader.load('https://huggingface.co/datasets/autbli/ksjz/resolve/main/tifa.glb', gltf=>{
   const {parser}=gltf; // 旧式材质手动接回贴图
@@ -64,7 +65,13 @@ export function updateHero(dt, armed, enemy){
   phase+=dt*Math.min(13,speed*2.1); // 步频随速度，减少滑步
   const pose=heroPose({ dead:player.hp<=0, plunge:player.plunge, swing:player.swing, combo:Math.max(0,player.combo),
     hurt:flinch, dash:player.dodge>0, air, vy:player.vy, land, speed, phase, time });
-  blend(cur,pose,1-Math.exp(-dt*(player.swing<1?38:14))); rig?.apply(cur);
+  blend(cur,pose,1-Math.exp(-dt*(player.swing<1?38:14)));
+  const h=Math.min(dt,.033);
+  for(const [n,v] of [['lean','vl'],['twist','vt']]){ torso[v]+=((cur[n]-torso[n])*170-torso[v]*18)*h; torso[n]+=torso[v]*h; }
+  const moving=Math.min(1,speed/3), still=1-moving;
+  rig?.apply({ ...cur, lean:torso.lean, twist:torso.twist*1.15,
+    hip:torso.twist*-.3+Math.sin(phase)*.14*moving, // 胯与肩反向扭转
+    sway:Math.sin(phase)*.07*moving+Math.sin(time*1.3)*.025*still });
   // 朝向：攻击面向敌人或镜头前方，移动面向移动方向，静止保持
   const ex=enemy.pos.x-player.pos.x, ez=enemy.pos.z-player.pos.z;
   const target=player.swing<1||!armed&&player.hurt>0 ? (enemy.hp>0&&Math.hypot(ex,ez)<6?Math.atan2(ex,ez):player.yaw+Math.PI) : speed>.5?Math.atan2(dx,dz):heading;

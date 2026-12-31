@@ -113,12 +113,9 @@ function moveStick(e){
   input.x=x/l; input.y=y/l; $('stick').firstChild.style.transform=`translate(${input.x*35}px,${input.y*35}px)`;
 }
 function releaseStick(){ stickId=null; input.x=input.y=0; $('stick').firstChild.style.transform=''; }
-const zone=$('zone'), stick=$('stick'); // 浮动摇杆：按哪儿出现在哪儿
-zone.onpointerdown=e=>{ stickId=e.pointerId; zone.setPointerCapture(e.pointerId); Object.assign(stick.style,{ left:e.clientX-60+'px', top:e.clientY-60+'px', bottom:'auto' }); moveStick(e); };
-zone.onpointermove=e=>e.pointerId===stickId&&moveStick(e);
-zone.onpointerup=zone.onpointercancel=()=>{ releaseStick(); Object.assign(stick.style,{ left:'', top:'', bottom:'' }); };
-$('lock').onclick=()=>{ view.locked=!view.locked; $('lock').classList.toggle('on',view.locked); };
-addEventListener('keydown',e=>e.code==='KeyR'&&$('lock').click());
+$('stick').onpointerdown=e=>{ stickId=e.pointerId; $('stick').setPointerCapture(e.pointerId); moveStick(e); };
+$('stick').onpointermove=e=>e.pointerId===stickId&&moveStick(e);
+$('stick').onpointerup=$('stick').onpointercancel=releaseStick;
 $('look').onpointerdown=e=>{ lookId=e.pointerId; last=e; };
 $('look').onpointermove=e=>{
   if(e.pointerId!==lookId||!running||player.hp<=0||view.pinching) return;
