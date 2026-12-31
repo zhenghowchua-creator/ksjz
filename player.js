@@ -23,7 +23,7 @@ loadModel('blade.glb', 1, m=>{ m.position.set(0,-3*BLADE_SCALE,-330*BLADE_SCALE)
 export const bladeGroups=[blade];
 export function resetPlayer(){
   Object.assign(player,{ hp:PLAYER.hp, vy:0, y:0, cd:0, swing:1, hand:0, dodge:0, hurt:0, shake:0, airSlash:0, dodgeCd:0, healing:0, combo:-1, doubled:false, plunge:false, boost:0, slow:1, noDodge:false, bound:false, invuln:0, stamina:PLAYER.stamina, rest:0, fall:0 });
-  player.pos.set(0,0,14); player.yaw=player.pitch=0;
+  player.pos.set(0,0,14); player.yaw=player.pitch=player.moveYaw=0;
 }
 export function attack(onHit){
   if(player.healing>0) return;
@@ -51,10 +51,11 @@ export function hurtPlayer(n){
   player.hp=Math.max(0,player.hp-n); player.hurt=PLAYER.regenDelay; player.shake=.3; return true;
 }
 export function updatePlayer(dt, input){
-  const s=Math.sin(player.yaw), c=Math.cos(player.yaw);
+  const basis=player.moveYaw??player.yaw, s=Math.sin(basis), c=Math.cos(basis);
   const dead=player.hp<=0;
   if(dead){ player.dodge=0; player.fall=Math.min(1,player.fall+dt*1.1); }
   let x=dead?0:input.x, z=dead?0:input.y;
+  player.moving=Math.hypot(x,z)>.1; player.stick=Math.atan2(x,z);
   if(player.dodge>0 && !x && !z) z=-1;
   const speed=player.dodge>0?PLAYER.dodgeSpeed:PLAYER.speed*(player.healing>0?PACK.slow:1);
   const rate=player.bound?0:player.slow*(player.boost>0?2:1);

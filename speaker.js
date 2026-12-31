@@ -5,7 +5,7 @@ import { scene, camera, loadModel } from './world.js';
 import { boss, poseBoss, limbs } from './boss.js';
 import { POSES, gait } from './poses.js';
 import { arm } from './grabarm.js';
-import { flash, sparks } from './vfx.js';
+import { flash, sparks, debris, smoke, updateVfx } from './vfx.js';
 import { sfx, volume } from './audio.js';
 import { visible } from './collision.js';
 const $=id=>document.getElementById(id);
@@ -13,7 +13,7 @@ const song=new Audio('wobunanguo.aac');
 export const sp={ energy:0, used:false, active:false };
 
 const box=new THREE.Group(); box.visible=false; scene.add(box);
-loadModel('speaker1.glb', 1.3, m=>box.add(m));
+loadModel('speaker1.glb', 1.3, m=>{ m.traverse(o=>{ if(o.material) o.material.metalness=Math.min(o.material.metalness,.2); }); box.add(m); });
 // 家门口：放在远离海岛的位置
 const home=new THREE.Group(); home.position.x=200; home.visible=false; // 只在过场里出现
  scene.add(home);
@@ -59,7 +59,7 @@ export const canUse=p=>boss.phase===3 && !sp.used && sp.energy>=SPEAKER.max && b
 export function throwSpeaker(p){
   player=p; t=0; choice=null; Object.assign(sp,{used:true,active:true});
   back={ player:p.pos.clone(), boss:boss.pos.clone() };
-  boss.state='scripted'; boss.move=null; boss.pos.y=0; say(''); sfx('xulivineboom.mp3');
+  boss.state='scripted'; boss.move=null; boss.pos.y=0; say(''); const boom=new Audio('xulivineboom.mp3'); boom.currentTime=1; boom.volume=volume; boom.play().catch(()=>{}); // 跳过前 1 秒，让爆点提前
   box.visible=true; go('throw');
   // 落点放在两人连线的斜侧面，玩家能看清
   const dx=back.boss.x-back.player.x, dz=back.boss.z-back.player.z, l=Math.hypot(dx,dz)||1;
@@ -74,7 +74,8 @@ function lookAt(target,y){
   boss.root.rotation.y=Math.atan2(p.x-boss.pos.x,p.z-boss.pos.z);
 }
 function freeLook(){ // 投掷阶段视角自由
-  camera.position.set(player.pos.x,1.65,player.pos.z); camera.rotation.set(player.pitch,player.yaw,0,'YXZ');
+  const j=()=>(Math.random()-.5)*player.shake*.35;
+  camera.position.set(player.pos.x+j(),1.65+j(),player.pos.z); camera.rotation.set(player.pitch,player.yaw,0,'YXZ');
 }
 function reachArm(time){ // 伸手抓住手腕；选“放手”则抓一下再撇开
   const wrist=limbs()[1]?.[1].getWorldPosition(new THREE.Vector3()); if(!wrist) return;
@@ -86,19 +87,23 @@ function reachArm(time){ // 伸手抓住手腕；选“放手”则抓一下再�
   arm.lookAt(arm.position.clone().sub(dir)); arm.rotateY(-away*.9);
 }
 export function updateSpeaker(dt){
-  t+=dt;
+  t+=dt; updateVfx(dt); player.shake=Math.max(0,player.shake-dt*1.4);
   const k=1-Math.exp(-dt*10);
   if(stage==='throw'){
     const u=Math.min(1,t/1.2);
     box.position.lerpVectors(back.player,spot,u); box.position.y=(1-u)+Math.sin(u*Math.PI)*2.2; box.rotation.y+=dt*8*(1-u);
     freeLook(); poseBoss(POSES.guard,k);
-    if(u===1){ player.shake=0; go('stare'); }
+    if(u===1){ // 落地：震屏和烟尘
+      player.shake=1; debris(spot); debris(spot.clone().add(new THREE.Vector3(.6,.1,.4)));
+      for(let i=0;i<14;i++) smoke(new THREE.Vector3(spot.x+(Math.random()-.5)*2,.3,spot.z+(Math.random()-.5)*2));
+      go('stare');
+    }
   } else if(stage==='stare'){
     freeLook(); boss.root.rotation.y=Math.atan2(spot.x-boss.pos.x,spot.z-boss.pos.z); poseBoss(POSES.rest,k);
     if(t-mark>2){ $('black').style.opacity=1; go('fade'); }
   } else if(stage==='fade'){
     if(t-mark>.5){
-      enter(); box.visible=false; player.pos.set(DOOR,0,START); boss.pos.set(DOOR,0,-1.4);
+      box.visible=false; enter(); player.pos.set(DOOR,0,START); boss.pos.set(DOOR,0,-1.4);
       $('black').style.opacity=0; song.currentTime=0; song.volume=volume; song.play().catch(()=>{}); go('song');
     }
   } else {

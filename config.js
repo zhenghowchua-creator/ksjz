@@ -15,7 +15,6 @@ export const MOVES = {
   compass:{ maxDist:12, first:30, cooldown:[80,130], windup:0, range:4, color:0x3fa9ff },
 };
 export const PLUNGE = { window:.35, apex:3.5, speed:18, radius:4, multiplier:2.2, lifesteal:.08, staminaCost:8 };
-export const GUN = { damage:35, staminaCost:5, mag:10, cooldown:.26, reload:1.6, bulletSpeed:60, modelTurn:Math.PI };
 export const PACK = { interval:15, maxOnMap:2, maxCarry:5, flat:.15, missing:.2, cooldown:3, castTime:2, slow:.65 };
 export const RASEN = { stance:3, slamRadius:6, beats:48, beatGap:.38, beatLife:1 };
 export const CHURCH_MODEL = { book:null, turn:0, width:27, maxHeight:32, front:-9,

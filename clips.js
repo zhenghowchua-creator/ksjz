@@ -1,8 +1,8 @@
 // 主角关键帧动画（+x 是她的左侧，+z 是前方）。挥刀顺序与第一人称 SWINGS 一一对应
 import { gait } from './poses.js';
 const legs={ lL:[.15,-1,.25], sL:[.02,-1,-.1], lR:[-.2,-1,-.2], sR:[-.02,-1,-.25] };
-const H=(aR,fR,sw,lean,twist,extra)=>({ aL:[.35,-1,.1],fL:[.1,-.7,.6], aR,fR,sw,lean,twist,crouch:.03,oL:0,oR:0,...legs,...extra });
-export const IDLE=H([-.3,-1,.1],[-.1,-.45,1],[.15,.45,1],.06,.12);
+const H=(aR,fR,sw,lean,twist,extra)=>({ aL:[.35,-1,.1],fL:[.1,-.7,.6], aR,fR,sw,lean,twist,crouch:.03,nod:0,oL:0,oR:0,...legs,...extra });
+export const IDLE=H([-.24,-1,.04],[-.12,-1,.28],[.05,-.45,1],.02,.04,{ aL:[.2,-1,.02],fL:[.1,-1,.12] }); // 放松站立
 const guard={ aL:[.6,-.5,.5], fL:[-.2,.2,1], crouch:.09 };
 const k=(aR,fR,sw,lean,twist,extra)=>H(aR,fR,sw,lean,twist,{ ...guard,...extra });
 export const ATTACKS=[ // [时间, 姿势]：蓄势 → 出刀 → 随势 → 收刀
@@ -14,7 +14,7 @@ export const ATTACKS=[ // [时间, 姿势]：蓄势 → 出刀 → 随势 → �
 ];
 const JUMP=H([-.7,-.5,-.3],[-.3,-.2,.8],[-.3,.2,-.9],.12,0,{ aL:[.8,-.5,.1],fL:[.4,-.2,.7], lL:[.1,-.45,1],sL:[0,-1,-.4],lR:[-.1,-1,-.2],sR:[0,-.5,-1] });
 const FALL=H([-.8,-.3,0],[-.6,.1,.6],[-.3,.3,-.8],.05,0,{ aL:[.9,-.2,0],fL:[.6,.1,.5], lL:[.12,-1,.3],sL:[0,-1,-.3],lR:[-.12,-1,-.15],sR:[0,-.9,-.4] });
-const PLUNGE=H([-.1,-.2,1],[.3,-.5,.8],[0,-1,.2],.6,0,{ aL:[.1,-.2,1],fL:[-.3,-.5,.8], lL:[.15,-.6,.8],sL:[0,-1,-.6],lR:[-.15,-.8,-.5],sR:[0,-.6,-1] });
+const PLUNGE=H([-.1,-.2,1],[.3,-.5,.8],[0,-1,.2],.95,0,{ nod:.55, aL:[.1,-.2,1],fL:[-.3,-.5,.8], lL:[.15,-.6,.8],sL:[0,-1,-.6],lR:[-.15,-.8,-.5],sR:[0,-.6,-1] });
 const LAND=H([-.4,-.8,.4],[-.1,-.6,.8],[0,-.5,1],.55,.1,{ crouch:.24, lL:[.35,-.6,.8],sL:[0,-1,-.6],lR:[-.35,-.7,-.5],sR:[0,-.6,-.9] });
 const DASH=H([-.4,-.7,-.7],[-.2,-.8,-.4],[-.2,-.3,-1],.75,0,{ aL:[.5,-.6,-.7],fL:[.3,-.4,-.8], crouch:.14, lL:[.1,-.7,.9],sL:[0,-1,-.2],lR:[-.1,-.6,-1],sR:[0,-.3,-1] });
 const HURT=H([-.6,-.8,0],[-.3,-.5,.7],[-.2,.2,1],-.28,.35,{ aL:[.7,-.6,.1], crouch:.08 });
@@ -42,6 +42,6 @@ export function heroPose(s){ // 按优先级挑选当前动作
   const run=Math.min(1,Math.max(0,(s.speed-2.5)/3)), walk=gait(s.phase,false), sprint=gait(s.phase,true);
   const g=mix(walk,sprint,run), out={ ...idle };
   for(const n of ['lL','sL','lR','sR','aL','fL','lean','crouch','twist']) out[n]=g[n];
-  out.aR=[-.3,-1,-.25*run+Math.sin(s.phase)*.25]; out.fR=[-.15,-.6+.3*run,.8]; out.sw=[-.1,-.1+.2*(1-run),run>.5?-1:1]; // 跑动时拖刀
+  out.aR=[-.48,-1,-.25*run+Math.sin(s.phase)*.25]; out.fR=[-.15,-.6+.3*run,.8]; out.sw=[-.3,-.1+.2*(1-run),run>.5?-1:1]; // 跑动时拖刀
   return mix(idle,out,Math.min(1,s.speed/2));
 }

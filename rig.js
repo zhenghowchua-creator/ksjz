@@ -48,7 +48,7 @@ export function bindRig(model,root,height,rename=n=>n){
       turn(b.hips,Q().setFromEuler(new THREE.Euler(0,p.hip||0,p.sway||0))); // 胯部先动
       b.spine.forEach(s=>turn(s,Q().setFromEuler(new THREE.Euler(0,0,-(p.sway||0)/2))));
       b.spine.forEach(s=>turn(s,Q().setFromEuler(new THREE.Euler(p.lean/3,p.twist/3,0,'YXZ'))));
-      turn(b.neck,Q().setFromEuler(new THREE.Euler(-p.lean*.6,-p.twist*.8,0)));
+      turn(b.neck,Q().setFromEuler(new THREE.Euler(-p.lean*.6+(p.nod||0),-p.twist*.8,0)));
       const body=Q().setFromEuler(new THREE.Euler(p.lean*.4,p.twist,0,'YXZ'));
       for(const [s,A,F,L,S] of [['L','aL','fL','lL','sL'],['R','aR','fR','lR','sR']]){
         aim(b['upper'+s],b['fore'+s],V().fromArray(p[A]).applyQuaternion(body));

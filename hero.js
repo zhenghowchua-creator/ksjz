@@ -8,16 +8,14 @@ import { blend } from './poses.js';
 import { IDLE, heroPose } from './clips.js';
 import { view } from './camera.js';
 import { bladeFire } from './vfx.js';
+import { HERO } from './characters.js';
 import { track } from './loading.js';
 
 const root=new THREE.Group(), body=new THREE.Group(), sword=new THREE.Group(); root.add(body); scene.add(root,sword);
 root.visible=sword.visible=false;
 loadModel('blade.glb',1,m=>{ m.position.set(0,-3/880,-330/880); sword.add(m); }); bladeFire(sword);
-const NAMES={ C_Hips_1:'C_Hip_a', C_Neck_1:'C_Neck_a', C_Head_End:'C_Head_a', C_Spine_1:'C_Spine_a', C_Spine_2:'C_Spine_b', C_Spine_3:'C_Spine_c' };
-for(const s of ['L','R']) Object.entries({ UpperArm:'UpperArm', Forearm:'Forearm', Hand:'Hand', Thigh:'UpperLeg', Calf:'Foreleg', Foot:'Foot' })
-  .forEach(([a,b])=>NAMES[`${s}_${a}_1`]=`${s}_${b}_a`);
 const byName=(model,n)=>{ let r; model.traverse(o=>{ if(!r && o.isBone && new RegExp(`^${n}_\\d+$`).test(o.name)) r=o; }); return r; };
-function makeFist(model,s){
+function makeFist(model,s,amount=1){
   const at=o=>o.getWorldPosition(new THREE.Vector3()), f=n=>['a','b','c'].map(k=>byName(model,`${s}_${n}_${k}`)).filter(Boolean);
   const index=f('Index')[0], pinky=f('Pinky')[0], middle=f('Middle')[0], hand=byName(model,`${s}_Hand_a`);
   if(!index||!pinky||!middle||!hand) return;
@@ -28,7 +26,7 @@ function makeFist(model,s){
     const seg=f(name); if(seg.length<2) continue;
     const axis=new THREE.Vector3().crossVectors(at(seg[1]).sub(at(seg[0])).normalize(),palm).normalize();
     seg.forEach((bone,i)=>{
-      const turn=new THREE.Quaternion().setFromAxisAngle(axis,name==='Thumb'?.4:[1.15,1.45,1.1][i]);
+      const turn=new THREE.Quaternion().setFromAxisAngle(axis,amount*(name==='Thumb'?.4:[1.15,1.45,1.1][i]));
       const world=turn.multiply(bone.getWorldQuaternion(new THREE.Quaternion()));
       bone.quaternion.copy(bone.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world)); bone.updateWorldMatrix(false,true);
     });
@@ -37,7 +35,7 @@ function makeFist(model,s){
 let rig, grip, heading=Math.PI, phase=0, time=0, land=0, flinch=0, lastHp=0, wasAir=false, cur={...IDLE};
 const torso={ lean:0, twist:0, vl:0, vt:0 }; // 腰背弹簧：滞后并略微过冲，避免僵硬
 const prev=new THREE.Vector3(), task=track(4), loader=new GLTFLoader();
-loader.load('https://huggingface.co/datasets/autbli/ksjz/resolve/main/tifa.glb', gltf=>{
+loader.load(HERO.url, gltf=>{
   const {parser}=gltf; // 旧式材质手动接回贴图
   gltf.scene.traverse(o=>{
     if(!o.isMesh) return; o.castShadow=true; o.frustumCulled=false;
@@ -47,9 +45,9 @@ loader.load('https://huggingface.co/datasets/autbli/ksjz/resolve/main/tifa.glb',
     const mat=o.material; mat.metalness=0; mat.roughness=.75;
     parser.getDependency('texture',tex.index).then(t=>{ t.colorSpace=THREE.SRGBColorSpace; mat.map=t; mat.color.set(0xffffff); mat.needsUpdate=true; });
   });
-  body.add(gltf.scene); rig=bindRig(gltf.scene,body,1.55,n=>NAMES[n]??n);
-  makeFist(gltf.scene,'L'); makeFist(gltf.scene,'R');
-  grip=byName(gltf.scene,'R_Weapon_a')??byName(gltf.scene,'R_Hand_a'); task.done();
+  body.add(gltf.scene); rig=bindRig(gltf.scene,body,HERO.height,n=>HERO.bones[n]??n);
+  makeFist(gltf.scene,'L',.22); // 空手放松 makeFist(gltf.scene,'R');
+  grip=byName(gltf.scene,HERO.weaponBones[0])??byName(gltf.scene,HERO.weaponBones[1]); task.done();
 }, e=>e.total&&task.progress(e.loaded/e.total), ()=>task.done());
 
 export const activeBlade=()=>view.third?sword:bladeGroups[0];
@@ -74,9 +72,9 @@ export function updateHero(dt, armed, enemy){
     sway:Math.sin(phase)*.07*moving+Math.sin(time*1.3)*.025*still });
   // 朝向：攻击面向敌人或镜头前方，移动面向移动方向，静止保持
   const ex=enemy.pos.x-player.pos.x, ez=enemy.pos.z-player.pos.z;
-  const target=player.swing<1||!armed&&player.hurt>0 ? (enemy.hp>0&&Math.hypot(ex,ez)<6?Math.atan2(ex,ez):player.yaw+Math.PI) : speed>.5?Math.atan2(dx,dz):heading;
+  const target=player.swing<1 ? (enemy.hp>0&&Math.hypot(ex,ez)<6?Math.atan2(ex,ez):heading) : speed>.5?Math.atan2(dx,dz):heading;
   const turn=Math.atan2(Math.sin(target-heading),Math.cos(target-heading))*(1-Math.exp(-dt*14));
-  heading+=turn; root.position.set(player.pos.x,player.y,player.pos.z); root.rotation.set(0,heading,0);
+  heading+=turn; root.position.set(player.pos.x,player.y,player.pos.z); root.rotation.set(0,heading,0); view.heading=heading;
   body.rotation.set(-player.fall*player.fall*Math.PI/2,0,-THREE.MathUtils.clamp(turn*speed*.25,-.18,.18)); // 转弯时身体内倾
   if(grip){
     root.updateWorldMatrix(true,true); grip.getWorldPosition(sword.position);

@@ -38,7 +38,6 @@ const floor=stoneTexture(38); floor.repeat.set(12,12);
 const wall=stoneTexture(48); wall.repeat.set(3,3);
 export const ISLAND_R = 34;
 export const island=mesh(new THREE.CylinderGeometry(ISLAND_R+2,ISLAND_R-3,4,64), 0xffffff, 0,-2,0, floor);
-mesh(new THREE.PlaneGeometry(600,600).rotateX(-Math.PI/2), 0x0d3550, 0,-2.5,0).material.roughness=.25;
 // 大教堂
 const firstChurchPart=scene.children.length;
 export const CHURCH = new THREE.Box3(new THREE.Vector3(-9,0,-27), new THREE.Vector3(9,20,-15));
