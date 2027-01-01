@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { collide } from './collision.js';
-import { PLAYER, PLUNGE, PACK } from './config.js';
+import { PLAYER, PLUNGE, GUARD } from './config.js';
 import { camera, loadModel, ISLAND_R } from './world.js';
 import { sfx, walk, setLoop } from './audio.js';
 
@@ -22,11 +22,10 @@ temp.position.z=-.45; blade.add(temp);
 loadModel('blade.glb', 1, m=>{ m.position.set(0,-3*BLADE_SCALE,-330*BLADE_SCALE); blade.remove(temp); blade.add(m); });
 export const bladeGroups=[blade];
 export function resetPlayer(){
-  Object.assign(player,{ hp:PLAYER.hp, vy:0, y:0, cd:0, swing:1, hand:0, dodge:0, hurt:0, shake:0, airSlash:0, dodgeCd:0, healing:0, combo:-1, doubled:false, plunge:false, boost:0, slow:1, noDodge:false, bound:false, invuln:0, stamina:PLAYER.stamina, rest:0, fall:0 });
+  Object.assign(player,{ hp:PLAYER.hp, vy:0, y:0, cd:0, swing:1, hand:0, dodge:0, hurt:0, shake:0, airSlash:0, dodgeCd:0, combo:-1, doubled:false, plunge:false, boost:0, slow:1, noDodge:false, bound:false, invuln:0, stamina:PLAYER.stamina, rest:0, fall:0 });
   player.pos.set(0,0,14); player.yaw=player.pitch=0;
 }
 export function attack(onHit){
-  if(player.healing>0) return;
   if(player.y>0 && player.doubled && !player.plunge && Math.abs(player.vy)<PLUNGE.apex && player.stamina>=PLUNGE.staminaCost){
     player.stamina-=PLUNGE.staminaCost; player.rest=PLAYER.staminaDelay;
     player.plunge=true; player.vy=-PLUNGE.speed; sfx('swordswing.mp3'); return;
@@ -41,10 +40,12 @@ export function jump(){
   else if(player.airSlash>0 && !player.doubled){ Object.assign(player,{doubled:true,vy:PLAYER.jump,airSlash:0}); }
 }
 export function showBlades(on){ blade.visible=on; }
-export function dodge(){
-  if(player.noDodge || player.dodgeCd>0 || player.stamina<PLAYER.dodgeCost) return;
+export function dodge(heading){ // 返回是否成功冲刺
+  if(player.noDodge || player.dodgeCd>0 || player.stamina<PLAYER.dodgeCost) return false;
+  player.dodgeDir=heading;
   Object.assign(player,{ stamina:player.stamina-PLAYER.dodgeCost, dodge:PLAYER.dodgeTime, invuln:PLAYER.dodgeInvuln,
     dodgeCd:PLAYER.dodgeTime+PLAYER.dodgeCooldown, rest:PLAYER.dodgeTime+PLAYER.staminaDelay, cd:0 });
+  return true;
 }
 export function hurtPlayer(n){
   if(player.invuln>0 || player.hp<=0) return false;
@@ -57,9 +58,11 @@ export function updatePlayer(dt, input){
   let x=dead?0:input.x, z=dead?0:input.y;
   player.moving=Math.hypot(x,z)>.1; player.stick=Math.atan2(x,z);
   if(player.dodge>0 && !x && !z) z=-1;
-  const speed=player.dodge>0?PLAYER.dodgeSpeed:PLAYER.speed*(player.healing>0?PACK.slow:1);
+  const speed=player.dodge>0?PLAYER.dodgeSpeed:PLAYER.speed*(player.guarding?GUARD.move:1);
   const rate=player.bound?0:player.slow*(player.boost>0?2:1);
-  player.pos.x+=(x*c+z*s)*speed*rate*dt; player.pos.z+=(z*c-x*s)*speed*rate*dt;
+  if(player.dodge>0 && player.dodgeDir!=null){ // 第三人称：朝角色面向冲刺
+    player.pos.x+=Math.sin(player.dodgeDir)*speed*rate*dt; player.pos.z+=Math.cos(player.dodgeDir)*speed*rate*dt;
+  } else { player.pos.x+=(x*c+z*s)*speed*rate*dt; player.pos.z+=(z*c-x*s)*speed*rate*dt; }
   player.pos.clampLength(0,ISLAND_R);
   const p=player.pos;
   collide(p,.35);
@@ -80,7 +83,10 @@ export function updatePlayer(dt, input){
   player.swing=Math.min(1,player.swing+dt/.34);
   const t=player.swing, [from,to]=SWINGS[Math.max(0,player.combo)];
   let o=IDLE;
+  player.parry=Math.max(0,(player.parry??0)-dt);
   if(player.plunge) o=PLUNGE_POSE;
+  else if(player.parry>0) o=[-.02,-.08,-.6,.9,.9,-.5];   // 弹开
+  else if(player.guarding) o=[.18,-.2,-.5,.25,1.25,.15]; // 横刀
   else if(t<1){ // 蓄势 → 劈出 → 收刀
     const [a,b,k]=t<.25?[IDLE,from,t/.25]:t<.62?[from,to,((t-.25)/.37)**.6]:[to,IDLE,(t-.62)/.38];
     o=a.map((v,i)=>v+(b[i]-v)*k);

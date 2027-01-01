@@ -33,7 +33,7 @@ load('stoneground.glb',model=>{
   cam.position.set(c.x,10,c.z); cam.up.set(0,0,-1); cam.lookAt(c.x,0,c.z);
   const rt=new THREE.WebGLRenderTarget(1024,1024,{ generateMipmaps:true, minFilter:THREE.LinearMipmapLinearFilter });
   const tex=rt.texture; tex.colorSpace=THREE.SRGBColorSpace; tex.wrapS=tex.wrapT=THREE.MirroredRepeatWrapping;
-  tex.repeat.set(12,12); tex.anisotropy=8;
+  tex.repeat.set(8,8); tex.anisotropy=8;
   renderer.setRenderTarget(rt); renderer.render(stage,cam); renderer.setRenderTarget(null);
   island.material.map=tex; island.material.needsUpdate=true;
 });

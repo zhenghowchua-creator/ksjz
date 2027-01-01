@@ -34,9 +34,9 @@ function wallHits(x,z,r){
   for(const c of circles){ const deep=r+c.r-Math.hypot(x-c.x,z-c.z); if(deep>0) hits+=Math.ceil(deep*100); }
   return hits;
 }
-export function visible(a,b){ // 两点之间没有墙
+export function visible(a,b,r=.45){ // 两点之间没有墙
   const n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/.3);
-  for(let i=1;i<n;i++) if(nearWall(a.x+(b.x-a.x)*i/n, a.z+(b.z-a.z)*i/n, .45)) return false;
+  for(let i=1;i<n;i++) if(nearWall(a.x+(b.x-a.x)*i/n, a.z+(b.z-a.z)*i/n, r)) return false;
   return true;
 }
 export function collide(p,r){ // 贴墙滑动，分小步避免冲刺穿墙

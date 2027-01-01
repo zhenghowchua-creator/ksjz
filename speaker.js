@@ -59,7 +59,7 @@ export const canUse=p=>boss.phase===3 && !sp.used && sp.energy>=SPEAKER.max && b
 export function throwSpeaker(p){
   player=p; t=0; choice=null; Object.assign(sp,{used:true,active:true});
   back={ player:p.pos.clone(), boss:boss.pos.clone() };
-  boss.state='scripted'; boss.move=null; boss.pos.y=0; say(''); const boom=new Audio('xulivineboom.mp3'); boom.currentTime=1; boom.volume=volume; boom.play().catch(()=>{}); // 跳过前 1 秒，让爆点提前
+  boss.state='scripted'; boss.move=null; boss.pos.y=0; say(''); const boom=new Audio('xulivineboom.mp3'); boom.volume=volume; boom.play().catch(()=>{});
   box.visible=true; go('throw');
   // 落点放在两人连线的斜侧面，玩家能看清
   const dx=back.boss.x-back.player.x, dz=back.boss.z-back.player.z, l=Math.hypot(dx,dz)||1;
@@ -90,7 +90,7 @@ export function updateSpeaker(dt){
   t+=dt; updateVfx(dt); player.shake=Math.max(0,player.shake-dt*1.4);
   const k=1-Math.exp(-dt*10);
   if(stage==='throw'){
-    const u=Math.min(1,t/1.2);
+    const u=Math.min(1,t); // 飞行 1 秒
     box.position.lerpVectors(back.player,spot,u); box.position.y=(1-u)+Math.sin(u*Math.PI)*2.2; box.rotation.y+=dt*8*(1-u);
     freeLook(); poseBoss(POSES.guard,k);
     if(u===1){ // 落地：震屏和烟尘

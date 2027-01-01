@@ -28,9 +28,13 @@ function attack(n,t){
   const i=keys.findIndex(([at])=>at>t), [t0,a]=keys[i-1], [t1,b]=keys[i];
   return mix(a,b,ease((t-t0)/(t1-t0)));
 }
+const BLOCK=H([-.25,-.65,.65],[.35,.25,1],[1,.35,.15],.18,.3,{ aL:[.25,-.6,.7],fL:[-.45,.35,1], crouch:.13, lL:[.3,-1,.4],sL:[0,-1,-.3],lR:[-.35,-1,-.35],sR:[0,-1,-.4] });
+const PARRY=H([-.65,.15,.75],[-.1,.85,.6],[.45,.9,.2],-.1,-.55,{ aL:[.7,-.4,-.3],fL:[.4,-.2,.5], crouch:.1, lL:[.25,-1,.5],sL:[0,-1,-.2],lR:[-.3,-1,-.4],sR:[0,-1,-.3] });
 export function heroPose(s){ // 按优先级挑选当前动作
   if(s.dead) return DOWN;
   if(s.plunge) return PLUNGE;
+  if(s.parry>0) return PARRY;
+  if(s.guard) return BLOCK;
   if(s.swing<1) return attack(s.combo,s.swing);
   if(s.hurt>0) return HURT;
   if(s.dash) return DASH;

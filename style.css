@@ -56,3 +56,6 @@ button:disabled{opacity:.35}
 .cine #stick,.cine #attack,.cine #dodge,.cine #jump,.cine #hotbar,.cine #me,.cine #boss,.cine #cross{display:none!important}
 
 .paused *{animation-play-state:paused!important}
+#posture{background:#6fc6ff!important}
+#guard{position:fixed;right:calc(6vw + 46px);bottom:calc(10vh + 96px);width:60px;height:60px}
+.cine #guard{display:none!important}

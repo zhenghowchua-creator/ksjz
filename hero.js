@@ -75,9 +75,9 @@ export function updateHero(dt, armed, enemy){
   land=Math.max(0,land-dt*4); flinch-=dt; time+=dt;
   if(!view.third) return;
   phase+=dt*Math.min(13,speed*2.1); // 步频随速度，减少滑步
-  const pose=heroPose({ dead:player.hp<=0, plunge:player.plunge, swing:player.swing, combo:Math.max(0,player.combo),
+  const pose=heroPose({ dead:player.hp<=0, plunge:player.plunge, guard:player.guarding, parry:player.parry, swing:player.swing, combo:Math.max(0,player.combo),
     hurt:flinch, dash:player.dodge>0, air, vy:player.vy, land, speed, phase, time });
-  blend(cur,pose,1-Math.exp(-dt*(player.swing<1?38:14)));
+  blend(cur,pose,1-Math.exp(-dt*(player.parry>0?45:player.swing<1?38:14)));
   const h=Math.min(dt,.033);
   for(const [n,v] of [['lean','vl'],['twist','vt']]){ torso[v]+=((cur[n]-torso[n])*170-torso[v]*18)*h; torso[n]+=torso[v]*h; }
   const moving=Math.min(1,speed/3), action=player.swing<1;
@@ -85,9 +85,9 @@ export function updateHero(dt, armed, enemy){
     hip:action?-torso.twist*.3:Math.sin(phase)*.04*moving, sway:Math.sin(time*1.3)*.02*(1-moving) });
   // 朝向：攻击面向敌人或镜头前方，移动面向移动方向，静止保持
   const ex=enemy.pos.x-player.pos.x, ez=enemy.pos.z-player.pos.z;
-  const target=player.swing<1 ? (enemy.hp>0&&Math.hypot(ex,ez)<6?Math.atan2(ex,ez):heading) : player.moving?moveHeading():heading;
+  const target=player.swing<1 ? (enemy.hp>0&&Math.hypot(ex,ez)<6?Math.atan2(ex,ez):heading) : player.guarding&&enemy.hp>0&&Math.hypot(ex,ez)<6?Math.atan2(ex,ez):player.moving?moveHeading():heading;
   const diff=Math.atan2(Math.sin(target-heading),Math.cos(target-heading));
-  heading+=THREE.MathUtils.clamp(diff*(1-Math.exp(-dt*12)),-dt*11,dt*11); root.position.set(player.pos.x,player.y,player.pos.z); root.rotation.set(0,heading,0);
+  heading+=THREE.MathUtils.clamp(diff*(1-Math.exp(-dt*12)),-dt*11,dt*11); root.position.set(player.pos.x,player.y,player.pos.z); root.rotation.set(0,heading,0); view.heading=heading;
   body.rotation.set(-player.fall*player.fall*Math.PI/2,0,0);
   if(fingers) holdSword();
 }
