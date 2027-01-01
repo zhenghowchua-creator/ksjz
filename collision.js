@@ -23,12 +23,15 @@ export function buildWalls(objects){
     });
   }
 }
+const circles=[]; // 圆柱障碍（石柱）
+export const addCircle=(x,z,r)=>circles.push({x,z,r});
 export const nearWall=(x,z,r)=>wallHits(x,z,r)>0;
 function wallHits(x,z,r){
   let hits=0;
   for(let i=Math.round((x-r)/CELL);i<=Math.round((x+r)/CELL);i++)
     for(let j=Math.round((z-r)/CELL);j<=Math.round((z+r)/CELL);j++)
       if(walls.has(key(i,j)) && Math.hypot(i*CELL-x,j*CELL-z)<r) hits++;
+  for(const c of circles){ const deep=r+c.r-Math.hypot(x-c.x,z-c.z); if(deep>0) hits+=Math.ceil(deep*100); }
   return hits;
 }
 export function visible(a,b){ // 两点之间没有墙

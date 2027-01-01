@@ -110,5 +110,5 @@ export function updateHero(dt, armed, enemy){
   heading+=THREE.MathUtils.clamp(diff*(1-Math.exp(-dt*12)),-dt*11,dt*11); root.position.set(player.pos.x,player.y,player.pos.z); root.rotation.set(0,heading,0);
   body.rotation.set(-player.fall*player.fall*Math.PI/2,0,0);
   if(hand) holdSword();
-  fadeBody(view.fade);
+  fadeBody(view.fade); if(view.fade>.9) sword.visible=false; // 不留悬空的刀
 }

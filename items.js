@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { PACK, PLAYER } from './config.js';
-import { scene } from './world.js';
+import { scene, camera } from './world.js';
 
 export const bag={ packs:0, cd:0, cast:0 };
 const onMap=[]; let timer=0;
@@ -17,7 +17,7 @@ export function updateItems(dt, player){
     m.position.set(Math.cos(a)*r,.5,Math.sin(a)*r); m.castShadow=true; scene.add(m); onMap.push(m);
   }
   for(let i=onMap.length-1;i>=0;i--){
-    const m=onMap[i]; m.rotation.y+=dt;
+    const m=onMap[i]; m.rotation.y+=dt; m.visible=camera.position.distanceTo(m.position)>1.8; // 贴脸时隐藏，避免挡屏
     if(Math.hypot(m.position.x-player.pos.x,m.position.z-player.pos.z)<1.2 && bag.packs<PACK.maxCarry){ scene.remove(m); onMap.splice(i,1); bag.packs++; }
   }
 }

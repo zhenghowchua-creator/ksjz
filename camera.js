@@ -1,6 +1,6 @@
 // 第三人称镜头：角色居中、避墙、自动锁定
 import * as THREE from 'three';
-import { camera, pillars } from './world.js';
+import { camera } from './world.js';
 import { player } from './player.js';
 import { nearWall } from './collision.js';
 import { CAMERA } from './config.js';
@@ -16,7 +16,7 @@ look.addEventListener('pointermove',e=>{
 for(const n of ['pointerup','pointercancel']) look.addEventListener(n,e=>{ touches.delete(e.pointerId); if(!touches.size) view.pinching=false; });
 
 const pivot=new THREE.Vector3(), eye=new THREE.Vector3(); let dist=3;
-const blocked=(x,z)=>nearWall(x,z,.25)||pillars.some(p=>Math.hypot(p.position.x-x,p.position.z-z)<.65);
+const blocked=(x,z)=>nearWall(x,z,.25);
 const smooth=(rate,dt)=>1-Math.exp(-rate*dt);
 export function updateCamera(dt,cinematic){
   const fov=view.third?58:72;
@@ -37,7 +37,9 @@ export function updateCamera(dt,cinematic){
   eye.y=Math.max(CAMERA.minHeight,eye.y+(dir.y>0?0:.25*close));
   const shake=()=>(Math.random()-.5)*player.shake*.25;
   camera.position.set(eye.x+shake(),eye.y+shake(),eye.z); camera.rotation.copy(rot);
-  const {clamp}=THREE.MathUtils, low=clamp((CAMERA.fadeHeight-(eye.y-player.y))/(CAMERA.fadeHeight-CAMERA.fadeFull),0,1);
+  const {clamp}=THREE.MathUtils;
+  const low=Math.min(clamp((CAMERA.fadeHeight-(eye.y-player.y))/(CAMERA.fadeHeight-CAMERA.fadeFull),0,1),
+    clamp((dir.y-CAMERA.fadeAngle)/.12,0,1));
   const range=Math.hypot(eye.x-player.pos.x,eye.y-player.y-1,eye.z-player.pos.z); // 远处仰望飞行角色不淡出
   view.fade=low*clamp((CAMERA.fadeFar-range)/(CAMERA.fadeFar-CAMERA.fadeNear),0,1);
 }

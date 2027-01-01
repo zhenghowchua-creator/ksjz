@@ -66,6 +66,8 @@ export function trail(color){
   m.frustumCulled=false; scene.add(m);
   const c=new THREE.Color(color), power=new Array(N).fill(0);
   return (base,tip,p)=>{
+    if(Math.hypot(tip.x-pos[3],tip.y-pos[4],tip.z-pos[5])>1){ // 位置突变时清空拖尾，避免拉出大色块
+      for(let i=0;i<N;i++) pos.set([base.x,base.y,base.z,tip.x,tip.y,tip.z],i*6); power.fill(0); }
     pos.copyWithin(6,0,(N-1)*6); power.pop(); power.unshift(p);
     pos.set([base.x,base.y,base.z,tip.x,tip.y,tip.z]);
     power.forEach((v,i)=>{ const k=v*(1-i/N)*1.6; col.set([c.r*k*.3,c.g*k*.3,c.b*k*.3,c.r*k,c.g*k,c.b*k],i*6); });

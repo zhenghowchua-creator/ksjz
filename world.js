@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ASSET } from './config.js';
 
-import { buildWalls } from './collision.js';
+import { buildWalls, addCircle } from './collision.js';
 import { track } from './loading.js';
 export const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x172a45);
@@ -75,3 +75,4 @@ export function loadModel(file, size, onLoad, onError){
   }, e=>e.total&&task.progress(e.loaded/e.total), ()=>{ task.done(); console.warn('模型加载失败：'+file); onError?.(); });
 }
 buildWalls(churchPlaceholder);
+pillars.forEach(p=>addCircle(p.position.x,p.position.z,.8));
