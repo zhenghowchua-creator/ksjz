@@ -67,7 +67,21 @@ function holdSword(){ // 转手腕让握拳的轴线对准刀的方向，刀再�
   turn.slerp(new THREE.Quaternion(),Math.max(0,1-1.7/Math.max(angle,.001))); // 限制手腕扭转幅度
   hand.quaternion.copy(worldQ(hand.parent).invert().multiply(turn.multiply(worldQ(hand)))); hand.updateWorldMatrix(false,true);
   sword.position.set(0,0,0); fingers.palm.forEach(b=>sword.position.add(at(b))); sword.position.divideScalar(fingers.palm.length);
-  sword.lookAt(sword.position.clone().sub(axis()));
+  sword.lookAt(sword.position.clone().sub(want)); // 刀身角度以动画为准，手去握刀
+}
+let faded=0;
+function fadeBody(amount){ // 只隐藏身体颜色，影子保留
+  if(Math.abs(amount-faded)<.01) return; faded=amount;
+  body.traverse(o=>{
+    if(!o.isMesh) return;
+    for(const m of [o.material].flat()){
+      m.userData.base??={ transparent:m.transparent, depthWrite:m.depthWrite, opacity:m.opacity };
+      const b=m.userData.base, see=amount>.01;
+      if(m.transparent!==(see||b.transparent)) m.needsUpdate=true;
+      m.transparent=see||b.transparent; m.opacity=b.opacity*(1-amount);
+      m.colorWrite=amount<.99; m.depthWrite=see?false:b.depthWrite;
+    }
+  });
 }
 export const activeBlade=()=>view.third?sword:bladeGroups[0];
 export const hideHero=()=>{ root.visible=sword.visible=false; };
@@ -96,4 +110,5 @@ export function updateHero(dt, armed, enemy){
   heading+=THREE.MathUtils.clamp(diff*(1-Math.exp(-dt*12)),-dt*11,dt*11); root.position.set(player.pos.x,player.y,player.pos.z); root.rotation.set(0,heading,0);
   body.rotation.set(-player.fall*player.fall*Math.PI/2,0,0);
   if(hand) holdSword();
+  fadeBody(view.fade);
 }

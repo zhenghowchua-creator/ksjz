@@ -4,7 +4,7 @@ import { player, resetPlayer, updatePlayer, attack, jump, dodge, hurtPlayer, sho
 import { boss, resetBoss, updateBoss, damageBoss } from './boss.js';
 import { sfx, bgm, walk, countdown, setLoop } from './audio.js';
 
-import './skyisland.js';
+import { updateSky } from './skyisland.js';
 import { bag, updateItems, usePack, resetItems, cancelHeal } from './items.js';
 import { updateFx, goldRing } from './fx.js';
 import { updateFinale, resetFinale } from './finale.js';
@@ -115,11 +115,11 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>keys.delete(e.code));
 
-resetPlayer(); resetBoss();
+resetPlayer(); resetBoss(); updatePlayer(0,{x:0,y:0});
 let prev=performance.now();
 renderer.setAnimationLoop(now=>{
   const dt=Math.min(.05,(now-prev)/1000); prev=now;
-  ult.paused=!running;
+  ult.paused=!running; document.body.classList.toggle('paused',!running);
   const live=running&&!cutin.active&&!sp.active;
   if(running&&sp.active) updateSpeaker(dt);
   if(live){
@@ -133,7 +133,7 @@ renderer.setAnimationLoop(now=>{
     updateUlt(dt, player); if(!ult.active) updateBoss(dt, player, onBossHit);
     updateCompass(dt, player, onBossHit, reflect); collide(boss.pos,.5); // 反弹伤害不飘数字
     $('boss').style.display=boss.hp>0?'':'none';
-    updateWorld(dt); updateFx(dt); updateFinale(dt,player,boss);
+    updateWorld(dt); updateSky(dt); updateFx(dt); updateFinale(dt,player,boss);
     $('dodge').style.opacity=player.dodgeCd>0||player.stamina<PLAYER.dodgeCost?.35:1;
     $('stamina').style.width=player.stamina/PLAYER.stamina*100+'%';
     $('cast').hidden=!(bag.cast>0); $('cast').firstChild.style.width=(1-bag.cast/PACK.castTime)*100+'%';
@@ -144,7 +144,7 @@ renderer.setAnimationLoop(now=>{
     else if(!ult.active) $('taps').textContent='';
     if(player.hp<=0||boss.hp<=0) setLoop(bgm,false);
     $('hp').style.width=player.hp/PLAYER.hp*100+'%'; $('bossHp').style.width=boss.hp/BOSS.hp*100+'%';
-  } else if(!sp.active) updatePlayer(0,{x:0,y:0});
+  } // 暂停时不更新任何东西，画面定格
   if(live){ updateHero(dt,true,boss); updateCamera(dt,ult.active); updateEffects(dt); }
   else if(sp.active) hideHero();
   renderView(render,view.third&&!sp.active);

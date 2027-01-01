@@ -54,3 +54,5 @@ button:disabled{opacity:.35}
 #choice{display:none;position:fixed;left:0;right:0;top:55%;justify-content:center;gap:24px}#choice button{border-radius:2px;padding:12px 28px}
 #sub{white-space:pre-line;z-index:2}
 .cine #stick,.cine #attack,.cine #dodge,.cine #jump,.cine #hotbar,.cine #me,.cine #boss,.cine #cross{display:none!important}
+
+.paused *{animation-play-state:paused!important}
