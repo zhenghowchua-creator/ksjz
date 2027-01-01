@@ -32,7 +32,7 @@ function makeFist(model,s,amount=1){
     });
   }
 }
-let rig, grip, heading=Math.PI, phase=0, time=0, land=0, flinch=0, lastHp=0, wasAir=false, cur={...IDLE};
+let rig, hand, handRest, fingers, spd=0, heading=Math.PI, phase=0, time=0, land=0, flinch=0, lastHp=0, wasAir=false, cur={...IDLE};
 const torso={ lean:0, twist:0, vl:0, vt:0 }; // 腰背弹簧：滞后并略微过冲，避免僵硬
 const prev=new THREE.Vector3(), task=track(4), loader=new GLTFLoader();
 loader.load(HERO.url, gltf=>{
@@ -46,15 +46,35 @@ loader.load(HERO.url, gltf=>{
     parser.getDependency('texture',tex.index).then(t=>{ t.colorSpace=THREE.SRGBColorSpace; mat.map=t; mat.color.set(0xffffff); mat.needsUpdate=true; });
   });
   body.add(gltf.scene); rig=bindRig(gltf.scene,body,HERO.height,n=>HERO.bones[n]??n);
-  makeFist(gltf.scene,'L',.22); // 空手放松 makeFist(gltf.scene,'R');
-  grip=byName(gltf.scene,HERO.weaponBones[0])??byName(gltf.scene,HERO.weaponBones[1]); task.done();
+  makeFist(gltf.scene,'L',.22); makeFist(gltf.scene,'R'); // 左手放松，右手握刀
+  const find=n=>byName(gltf.scene,n);
+  hand=find('R_Hand_a'); handRest=hand.quaternion.clone();
+  fingers={ index:find('R_Index_a'), pinky:find('R_Pinky_a'), palm:['R_Middle_a','R_Middle_c','R_Middle_b','R_Thumb_b'].map(find).filter(Boolean) };
+  task.done();
 }, e=>e.total&&task.progress(e.loaded/e.total), ()=>task.done());
 
+const moveHeading=()=>{ // 由摇杆算朝向，不受贴墙滑动的抖动影响
+  const x=Math.sin(player.stick), z=Math.cos(player.stick), s=Math.sin(player.yaw), c=Math.cos(player.yaw);
+  return Math.atan2(x*c+z*s, z*c-x*s);
+};
+const at=o=>o.getWorldPosition(new THREE.Vector3()), worldQ=o=>o.getWorldQuaternion(new THREE.Quaternion());
+function holdSword(){ // 转手腕让握拳的轴线对准刀的方向，刀再放进拳心，保证刀柄始终在手里
+  hand.quaternion.copy(handRest); root.updateWorldMatrix(true,true);
+  const axis=()=>at(fingers.index).sub(at(fingers.pinky)).normalize();
+  const want=new THREE.Vector3(...cur.sw).normalize().applyQuaternion(root.quaternion);
+  const turn=new THREE.Quaternion().setFromUnitVectors(axis(),want);
+  const angle=2*Math.acos(Math.min(1,Math.abs(turn.w)));
+  turn.slerp(new THREE.Quaternion(),Math.max(0,1-1.7/Math.max(angle,.001))); // 限制手腕扭转幅度
+  hand.quaternion.copy(worldQ(hand.parent).invert().multiply(turn.multiply(worldQ(hand)))); hand.updateWorldMatrix(false,true);
+  sword.position.set(0,0,0); fingers.palm.forEach(b=>sword.position.add(at(b))); sword.position.divideScalar(fingers.palm.length);
+  sword.lookAt(sword.position.clone().sub(axis()));
+}
 export const activeBlade=()=>view.third?sword:bladeGroups[0];
 export const hideHero=()=>{ root.visible=sword.visible=false; };
 export function updateHero(dt, armed, enemy){
   root.visible=view.third; sword.visible=view.third&&armed;
-  const dx=player.pos.x-prev.x, dz=player.pos.z-prev.z, speed=Math.min(12,Math.hypot(dx,dz)/Math.max(dt,.001)); prev.copy(player.pos);
+  const raw=Math.min(12,Math.hypot(player.pos.x-prev.x,player.pos.z-prev.z)/Math.max(dt,.001)); prev.copy(player.pos);
+  spd+=(raw-spd)*(1-Math.exp(-dt*12)); const speed=spd; // 平滑速度，避免走跑来回跳
   const air=player.y>0;
   if(wasAir&&!air) land=1; wasAir=air;
   if(player.hp<lastHp) flinch=.22; lastHp=player.hp;
@@ -66,19 +86,14 @@ export function updateHero(dt, armed, enemy){
   blend(cur,pose,1-Math.exp(-dt*(player.swing<1?38:14)));
   const h=Math.min(dt,.033);
   for(const [n,v] of [['lean','vl'],['twist','vt']]){ torso[v]+=((cur[n]-torso[n])*170-torso[v]*18)*h; torso[n]+=torso[v]*h; }
-  const moving=Math.min(1,speed/3), still=1-moving;
-  rig?.apply({ ...cur, lean:torso.lean, twist:torso.twist*1.15,
-    hip:torso.twist*-.3+Math.sin(phase)*.14*moving, // 胯与肩反向扭转
-    sway:Math.sin(phase)*.07*moving+Math.sin(time*1.3)*.025*still });
+  const moving=Math.min(1,speed/3), action=player.swing<1;
+  rig?.apply({ ...cur, lean:action?torso.lean:cur.lean, twist:action?torso.twist*1.15:cur.twist*.35,
+    hip:action?-torso.twist*.3:Math.sin(phase)*.04*moving, sway:Math.sin(time*1.3)*.02*(1-moving) });
   // 朝向：攻击面向敌人或镜头前方，移动面向移动方向，静止保持
   const ex=enemy.pos.x-player.pos.x, ez=enemy.pos.z-player.pos.z;
-  const target=player.swing<1 ? (enemy.hp>0&&Math.hypot(ex,ez)<6?Math.atan2(ex,ez):heading) : speed>.5?Math.atan2(dx,dz):heading;
-  const turn=Math.atan2(Math.sin(target-heading),Math.cos(target-heading))*(1-Math.exp(-dt*14));
-  heading+=turn; root.position.set(player.pos.x,player.y,player.pos.z); root.rotation.set(0,heading,0); view.heading=heading;
-  body.rotation.set(-player.fall*player.fall*Math.PI/2,0,-THREE.MathUtils.clamp(turn*speed*.25,-.18,.18)); // 转弯时身体内倾
-  if(grip){
-    root.updateWorldMatrix(true,true); grip.getWorldPosition(sword.position);
-    const dir=new THREE.Vector3(...cur.sw).normalize().applyQuaternion(root.quaternion);
-    sword.lookAt(sword.position.clone().sub(dir));
-  }
+  const target=player.swing<1 ? (enemy.hp>0&&Math.hypot(ex,ez)<6?Math.atan2(ex,ez):heading) : player.moving?moveHeading():heading;
+  const diff=Math.atan2(Math.sin(target-heading),Math.cos(target-heading));
+  heading+=THREE.MathUtils.clamp(diff*(1-Math.exp(-dt*12)),-dt*11,dt*11); root.position.set(player.pos.x,player.y,player.pos.z); root.rotation.set(0,heading,0);
+  body.rotation.set(-player.fall*player.fall*Math.PI/2,0,0);
+  if(hand) holdSword();
 }
