@@ -25,15 +25,17 @@ export function updateCamera(dt,cinematic){
   player.pitch=THREE.MathUtils.clamp(player.pitch,CAMERA.pitchDown,CAMERA.pitchUp);
   const close=THREE.MathUtils.clamp((view.dist-.6)/2.4,0,1); // 拉近时对准脸部
   pivot.set(player.pos.x,1.55-.25*close+player.y,player.pos.z);
-  // 镜头位置停在腰部以上；继续上滑只抬起视线，角色始终留在画面里
-  const tilt=player.pitch-.12;
-  const dir=new THREE.Vector3(0,0,-1).applyEuler(new THREE.Euler(Math.min(tilt,CAMERA.maxOrbitUp),player.yaw,0,'YXZ'));
+  // 最低机位：拉远时到膝盖，贴近角色时停在腰部。用曲线渐进到底，手感不会突然顿住
+  const {clamp,lerp}=THREE.MathUtils, tilt=player.pitch-.12;
+  const minY=lerp(CAMERA.nearHeight,CAMERA.kneeHeight,clamp((dist-1)/1.5,0,1));
+  const limit=Math.max(.02,Math.asin(clamp((pivot.y-player.y-minY)/Math.max(dist,.5),0,.9)));
+  const dir=new THREE.Vector3(0,0,-1).applyEuler(new THREE.Euler(tilt>0?limit*Math.tanh(tilt/limit):tilt,player.yaw,0,'YXZ'));
   const rot=new THREE.Euler(tilt,player.yaw,0,'YXZ'), want=view.dist;
   let free=.5;
   while(free<want && !blocked(pivot.x-dir.x*(free+.2),pivot.z-dir.z*(free+.2))) free+=.2;
   dist+=(Math.min(free,want)-dist)*smooth(free<dist?20:4,dt); // 快速收近，缓慢复原
   eye.copy(pivot).addScaledVector(dir,-dist);
-  eye.y=Math.max(CAMERA.minHeight+player.y,eye.y+(dir.y>0?0:.25*close));
+  eye.y=Math.max(minY+player.y,eye.y+.25*close*clamp((.1-tilt)/.22,0,1));
   const shake=()=>(Math.random()-.5)*player.shake*.25;
   camera.position.set(eye.x+shake(),eye.y+shake(),eye.z); camera.rotation.copy(rot);
 }

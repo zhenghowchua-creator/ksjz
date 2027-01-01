@@ -20,4 +20,4 @@ export const RASEN = { stance:3, slamRadius:6, beats:48, beatGap:.38, beatLife:1
 export const CHURCH_MODEL = { book:null, turn:0, width:27, maxHeight:32, front:-9,
   urls:['https://huggingface.co/datasets/autbli/ksjz/resolve/main/church2-v1.glb'] };
 // 第三人称镜头：仰俯范围（弧度）与最低高度
-export const CAMERA = { pitchDown:-1, pitchUp:.47, maxOrbitUp:.1, minHeight:1 };
+export const CAMERA = { pitchDown:-1, pitchUp:.55, kneeHeight:.55, nearHeight:1 };
