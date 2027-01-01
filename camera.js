@@ -4,7 +4,7 @@ import { camera } from './world.js';
 import { player } from './player.js';
 import { nearWall } from './collision.js';
 import { CAMERA } from './config.js';
-export const view={ third:false, dist:3, pinching:false, fade:0 }; // free：手动转视角后暂停自动锁定的秒数
+export const view={ third:false, dist:3, pinching:false }; // free：手动转视角后暂停自动锁定的秒数
 const zoom=d=>view.dist=THREE.MathUtils.clamp(d,.6,7), touches=new Map(); let span=0;
 const look=document.getElementById('look'), gap=()=>{ const [a,b]=[...touches.values()]; return Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY); };
 addEventListener('wheel',e=>view.third&&zoom(view.dist+e.deltaY*.004));
@@ -21,27 +21,21 @@ const smooth=(rate,dt)=>1-Math.exp(-rate*dt);
 export function updateCamera(dt,cinematic){
   const fov=view.third?58:72;
   if(!cinematic && camera.fov!==fov){ camera.fov=fov; camera.updateProjectionMatrix(); }
-    view.fade=0;
-  if(!view.third) return;
+    if(!view.third) return;
   player.pitch=THREE.MathUtils.clamp(player.pitch,CAMERA.pitchDown,CAMERA.pitchUp);
   const close=THREE.MathUtils.clamp((view.dist-.6)/2.4,0,1); // 拉近时对准脸部
   pivot.set(player.pos.x,1.55-.25*close+player.y,player.pos.z);
-  const rot=new THREE.Euler(player.pitch-.12,player.yaw,0,'YXZ');
-  const dir=new THREE.Vector3(0,0,-1).applyEuler(rot);
-  // 抬头到贴近地面时沿视线收近，和贴墙一样
-  const want=dir.y>0 ? Math.min(view.dist,(pivot.y-CAMERA.minHeight)/dir.y) : view.dist;
+  // 镜头位置停在腰部以上；继续上滑只抬起视线，角色始终留在画面里
+  const tilt=player.pitch-.12;
+  const dir=new THREE.Vector3(0,0,-1).applyEuler(new THREE.Euler(Math.min(tilt,CAMERA.maxOrbitUp),player.yaw,0,'YXZ'));
+  const rot=new THREE.Euler(tilt,player.yaw,0,'YXZ'), want=view.dist;
   let free=.5;
   while(free<want && !blocked(pivot.x-dir.x*(free+.2),pivot.z-dir.z*(free+.2))) free+=.2;
   dist+=(Math.min(free,want)-dist)*smooth(free<dist?20:4,dt); // 快速收近，缓慢复原
   eye.copy(pivot).addScaledVector(dir,-dist);
-  eye.y=Math.max(CAMERA.minHeight,eye.y+(dir.y>0?0:.25*close));
+  eye.y=Math.max(CAMERA.minHeight+player.y,eye.y+(dir.y>0?0:.25*close));
   const shake=()=>(Math.random()-.5)*player.shake*.25;
   camera.position.set(eye.x+shake(),eye.y+shake(),eye.z); camera.rotation.copy(rot);
-  const {clamp}=THREE.MathUtils;
-  const low=Math.min(clamp((CAMERA.fadeHeight-(eye.y-player.y))/(CAMERA.fadeHeight-CAMERA.fadeFull),0,1),
-    clamp((dir.y-CAMERA.fadeAngle)/.12,0,1));
-  const range=Math.hypot(eye.x-player.pos.x,eye.y-player.y-1,eye.z-player.pos.z); // 远处仰望飞行角色不淡出
-  view.fade=low*clamp((CAMERA.fadeFar-range)/(CAMERA.fadeFar-CAMERA.fadeNear),0,1);
 }
 export function renderView(render,hide){ // 第三人称时隐藏第一人称手中武器
   const shown=hide?camera.children.filter(c=>c.visible):[];

@@ -32,7 +32,7 @@ function makeFist(model,s,amount=1){
     });
   }
 }
-let rig, hand, handRest, fingers, spd=0, heading=Math.PI, phase=0, time=0, land=0, flinch=0, lastHp=0, wasAir=false, cur={...IDLE};
+let rig, fingers, spd=0, heading=Math.PI, phase=0, time=0, land=0, flinch=0, lastHp=0, wasAir=false, cur={...IDLE};
 const torso={ lean:0, twist:0, vl:0, vt:0 }; // 腰背弹簧：滞后并略微过冲，避免僵硬
 const prev=new THREE.Vector3(), task=track(4), loader=new GLTFLoader();
 loader.load(HERO.url, gltf=>{
@@ -48,8 +48,7 @@ loader.load(HERO.url, gltf=>{
   body.add(gltf.scene); rig=bindRig(gltf.scene,body,HERO.height,n=>HERO.bones[n]??n);
   makeFist(gltf.scene,'L',.22); makeFist(gltf.scene,'R'); // 左手放松，右手握刀
   const find=n=>byName(gltf.scene,n);
-  hand=find('R_Hand_a'); handRest=hand.quaternion.clone();
-  fingers={ index:find('R_Index_a'), pinky:find('R_Pinky_a'), palm:['R_Middle_a','R_Middle_c','R_Middle_b','R_Thumb_b'].map(find).filter(Boolean) };
+  fingers={ palm:['R_Middle_a','R_Middle_c','R_Middle_b','R_Thumb_b'].map(find).filter(Boolean) };
   task.done();
 }, e=>e.total&&task.progress(e.loaded/e.total), ()=>task.done());
 
@@ -57,31 +56,12 @@ const moveHeading=()=>{ // 由摇杆算朝向，不受贴墙滑动的抖动影�
   const x=Math.sin(player.stick), z=Math.cos(player.stick), s=Math.sin(player.yaw), c=Math.cos(player.yaw);
   return Math.atan2(x*c+z*s, z*c-x*s);
 };
-const at=o=>o.getWorldPosition(new THREE.Vector3()), worldQ=o=>o.getWorldQuaternion(new THREE.Quaternion());
-function holdSword(){ // 转手腕让握拳的轴线对准刀的方向，刀再放进拳心，保证刀柄始终在手里
-  hand.quaternion.copy(handRest); root.updateWorldMatrix(true,true);
-  const axis=()=>at(fingers.index).sub(at(fingers.pinky)).normalize();
+const at=o=>o.getWorldPosition(new THREE.Vector3());
+function holdSword(){ // 手腕保持原样，只把刀柄放进拳心
+  root.updateWorldMatrix(true,true);
   const want=new THREE.Vector3(...cur.sw).normalize().applyQuaternion(root.quaternion);
-  const turn=new THREE.Quaternion().setFromUnitVectors(axis(),want);
-  const angle=2*Math.acos(Math.min(1,Math.abs(turn.w)));
-  turn.slerp(new THREE.Quaternion(),Math.max(0,1-1.7/Math.max(angle,.001))); // 限制手腕扭转幅度
-  hand.quaternion.copy(worldQ(hand.parent).invert().multiply(turn.multiply(worldQ(hand)))); hand.updateWorldMatrix(false,true);
   sword.position.set(0,0,0); fingers.palm.forEach(b=>sword.position.add(at(b))); sword.position.divideScalar(fingers.palm.length);
   sword.lookAt(sword.position.clone().sub(want)); // 刀身角度以动画为准，手去握刀
-}
-let faded=0;
-function fadeBody(amount){ // 只隐藏身体颜色，影子保留
-  if(Math.abs(amount-faded)<.01) return; faded=amount;
-  body.traverse(o=>{
-    if(!o.isMesh) return;
-    for(const m of [o.material].flat()){
-      m.userData.base??={ transparent:m.transparent, depthWrite:m.depthWrite, opacity:m.opacity };
-      const b=m.userData.base, see=amount>.01;
-      if(m.transparent!==(see||b.transparent)) m.needsUpdate=true;
-      m.transparent=see||b.transparent; m.opacity=b.opacity*(1-amount);
-      m.colorWrite=amount<.99; m.depthWrite=see?false:b.depthWrite;
-    }
-  });
 }
 export const activeBlade=()=>view.third?sword:bladeGroups[0];
 export const hideHero=()=>{ root.visible=sword.visible=false; };
@@ -109,6 +89,5 @@ export function updateHero(dt, armed, enemy){
   const diff=Math.atan2(Math.sin(target-heading),Math.cos(target-heading));
   heading+=THREE.MathUtils.clamp(diff*(1-Math.exp(-dt*12)),-dt*11,dt*11); root.position.set(player.pos.x,player.y,player.pos.z); root.rotation.set(0,heading,0);
   body.rotation.set(-player.fall*player.fall*Math.PI/2,0,0);
-  if(hand) holdSword();
-  fadeBody(view.fade); if(view.fade>.9) sword.visible=false; // 不留悬空的刀
+  if(fingers) holdSword();
 }
