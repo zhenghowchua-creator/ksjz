@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { targetPos } from './player.js';
-import { BOSS, MOVES, ULT, SPEAKER } from './config.js';
+import { resetPoise, updateBroken, tryEvade, hurtBroken } from './poise.js';
+import { POISE, BOSS, MOVES, ULT, SPEAKER } from './config.js';
 import { scene, loadModel, ISLAND_R } from './world.js';
 import { bindRig } from './rig.js';
 import { POSES, blend, gait } from './poses.js';
@@ -21,18 +22,22 @@ let route=null, routeAge=0;
 export const boss={ pos:root.position, root, body };
 export const limbs=()=>rig?.limbs??[];
 export function resetBoss(){
-  Object.assign(boss,{ hp:BOSS.hp, state:'chase', t:.8, move:null, i:0, flinch:0, dead:0, weak:false, stun:0, stagger:0, slow:0, ulted:false, phase:1, phaseTime:0, compassCd:MOVES.compass.first, intro:4, turned:0 });
+  Object.assign(boss,{ hp:BOSS.hp, state:'chase', t:.8, move:null, i:0, flinch:0, dead:0, weak:false, speakerReady:false, stun:0, slow:0, ulted:false, phase:1, phaseTime:0, compassCd:MOVES.compass.first, intro:4, turned:0 });
+  resetPoise(boss);
   boss.pos.set(0,0,-4); body.rotation.set(0,0,0); body.position.y=0; rig?.setArm(1);
 }
-export function damageBoss(n){ // 返回实际伤害，0 表示无效
+export function damageBoss(n,evade=0,from=null){ // 返回实际伤害，0 表示无效或被闪开
   if(boss.hp<=0 || boss.state==='transition') return 0;
+  if(from && tryEvade(boss,from,evade)) return 0;
+  if(boss.broken && from) n=hurtBroken(boss,from,n);
+  sfx(Math.random()<.5?'blood1.mp3':'blood2.mp3');
   boss.flinch=.1;
   if(boss.phase===3 && !boss.weak) n=Math.round(n*SPEAKER.guard); // 80% 免伤
   const lock=boss.phase===1?BOSS.phaseLock:boss.phase===2?(boss.state==='compass'?.01:.001):0;
   boss.hp=Math.max(BOSS.hp*lock, boss.hp-n);
   if(boss.phase<3 && boss.hp<=BOSS.hp*(boss.phase===1?BOSS.phaseLock:.001)){ // 锁血，进下一阶段
     if(boss.phase===1){ sfx('akazavoice1.mp3'); say('来战！你可别死了，寿司郎。'); }
-    Object.assign(boss,{ phase:boss.phase+1, state:'transition', t:BOSS.refillTime, refill:(BOSS.hp-boss.hp)/BOSS.refillTime, move:null, stun:0 });
+    Object.assign(boss,{ phase:boss.phase+1, state:'transition', broken:false, poise:POISE.max, t:BOSS.refillTime, refill:(BOSS.hp-boss.hp)/BOSS.refillTime, move:null, stun:0 });
   }
   if(boss.hp<=0) sfx('akazadead.aac');
   return n;
@@ -41,11 +46,6 @@ export const setArm=k=>rig?.setArm(k);
 export function poseBoss(target,k){ // 过场与战斗共用
   blend(cur,target,k); rig?.apply(cur);
   aura.position.set(boss.pos.x,.06,boss.pos.z);
-}
-export function staggerBoss(sec){ // 招架硬直：进行中不叠加、不延长
-  if(boss.stagger>0 || boss.hp<=0 || boss.state==='transition' || boss.state==='scripted') return;
-  boss.stagger=sec; boss.flinch=.2;
-  if(boss.state!=='compass') Object.assign(boss,{ state:'chase', t:.5, move:null });
 }
 function pickMove(d){
   const c=MOVES.compass;
@@ -96,7 +96,10 @@ export function updateBoss(dt, player, hit){
   }
   if(boss.phase===2) boss.phaseTime+=dt;
   boss.compassCd-=dt;
-  if(boss.stagger>0){ boss.stagger-=dt; poseBoss(POSES.rest,k*.4); return; }
+  if(boss.broken){ // 失衡：不进攻，只摇晃和闪避
+    updateBroken(boss,dt); root.rotation.y=Math.atan2(player.pos.x-boss.pos.x,player.pos.z-boss.pos.z);
+    poseBoss(boss.evade>0?POSES.guard:POSES.limp,k*.4); return;
+  }
   if(boss.state==='compass'||boss.state==='scripted') return; // 由 compass.js 接管
   if(boss.stun>0){ boss.stun-=dt; poseBoss(POSES.rest,k); return; }
   if(boss.slow>0){ boss.slow-=dt; dt*=ULT.slowRate; }
@@ -142,7 +145,7 @@ export function updateBoss(dt, player, hit){
     if(boss.t<=0){
       gust(boss.pos,m.color);
       punchImpact(m,last&&m.finisher?m.finisher:m.damage,player,hit);
-      if(boss.stagger>0) return; // 本击被招架：招式已打断，不能再推进
+      if(boss.state!=='strike') return; // 本击招架使其失衡：招式已打断
       if(last) Object.assign(boss,{state:'recover',t:m.recover});
       else {
         boss.i++; boss.t=boss.i===m.seq.length-1?m.gap*2.8:m.gap;

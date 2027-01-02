@@ -64,3 +64,7 @@ button:disabled{opacity:.35}
 .cine #shien{display:none!important}
 #flow{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(ellipse at center,#0000001f 30%,#000000e6 100%)}
 #flow.on{opacity:1}
+#poise{background:#c9ced6!important}
+#lives{position:absolute;left:0;top:2px;display:flex;gap:7px}
+#lives b{width:10px;height:10px;border-radius:50%;background:#ff3b30;box-shadow:0 0 8px 2px #ff3b30}
+#lives b.off{background:#6b6b6b;box-shadow:none}

@@ -10,7 +10,7 @@ import { sfx, volume } from './audio.js';
 import { visible } from './collision.js';
 const $=id=>document.getElementById(id);
 const song=new Audio('wobunanguo.aac');
-export const sp={ energy:0, used:false, active:false };
+export const sp={ used:false, active:false };
 
 const box=new THREE.Group(); box.visible=false; scene.add(box);
 loadModel('speaker1.glb', 1.3, m=>{ m.traverse(o=>{ if(o.material) o.material.metalness=Math.min(o.material.metalness,.2); }); box.add(m); });
@@ -54,12 +54,12 @@ function leave(){
 let t, stage, choice, mark, back, after=null, spot, rest=0, lastBeat=0, player;
 const go=s=>{ stage=s; mark=t; };
 const say=s=>$('sub').textContent=s;
-export const canUse=p=>boss.phase===3 && !sp.used && sp.energy>=SPEAKER.max && boss.hp>0 && p.hp>0 && p.y===0
+export const canUse=p=>boss.phase===3 && !sp.used && boss.speakerReady && boss.hp>0 && p.hp>0 && p.y===0
   && boss.pos.distanceTo(p.pos)>3 && boss.pos.distanceTo(p.pos)<12 && visible(boss.pos,p.pos);
 export function throwSpeaker(p){
   player=p; t=0; choice=null; Object.assign(sp,{used:true,active:true});
   back={ player:p.pos.clone(), boss:boss.pos.clone() };
-  boss.state='scripted'; boss.move=null; boss.pos.y=0; say(''); const boom=new Audio('xulivineboom.mp3'); boom.volume=volume; boom.play().catch(()=>{});
+  boss.broken=false; boss.state='scripted'; boss.move=null; boss.pos.y=0; say(''); const boom=new Audio('xulivineboom.mp3'); boom.volume=volume; boom.play().catch(()=>{});
   box.visible=true; go('throw');
   // 落点放在两人连线的斜侧面，玩家能看清
   const dx=back.boss.x-back.player.x, dz=back.boss.z-back.player.z, l=Math.hypot(dx,dz)||1;
@@ -157,6 +157,6 @@ export const pauseSong=()=>song.pause();
 export const resumeSong=()=>{ if(sp.active && (stage==='song'||stage==='play')) song.play().catch(()=>{}); };
 export function resetSpeaker(){
   leave();
-  Object.assign(sp,{energy:0,used:false,active:false}); after=null; boss.relic=false; song.pause();
+  Object.assign(sp,{used:false,active:false}); after=null; boss.relic=false; song.pause();
   box.visible=arm.visible=false; $('black').style.opacity=$('still').style.opacity=0; $('choice').style.display='none';
 }

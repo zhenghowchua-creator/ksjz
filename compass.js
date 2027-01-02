@@ -118,6 +118,5 @@ export function updateCompass(dt, player, hit, counter){
   }
   ctx={dt,player,hit,counter};
   gen??=sequence();
-  if(boss.stagger>0) return; // 硬直时招式暂停
-  if(gen.next().done){ cleanup(); Object.assign(boss,{state:'chase',t:1}); return; }
+  if(gen.next().done){ cleanup(); if(boss.state==='compass') Object.assign(boss,{state:'chase',t:1}); return; }
 }

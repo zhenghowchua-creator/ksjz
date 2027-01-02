@@ -103,6 +103,7 @@ export function updateHero(dt, armed, enemy){
   heading+=THREE.MathUtils.clamp(diff*(1-Math.exp(-dt*12)),-dt*11,dt*11); root.position.set(player.pos.x,player.y,player.pos.z); root.rotation.set(0,heading+(player.spin>0?player.spin/.34*Math.PI*2:0),0); view.heading=heading;
   body.rotation.set(-player.fall*player.fall*Math.PI/2,0,0);
   if(fingers) holdSword();
+  sheath.position.y=.96-cur.crouch*HERO.height; // 刀鞘随胯部下蹲
   if(player.iai>0){ // 蓄力与居合：刀在鞘里，只拔出一小截
     root.updateWorldMatrix(true,true);
     sheath.getWorldQuaternion(sword.quaternion); sheath.getWorldPosition(sword.position);

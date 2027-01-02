@@ -17,7 +17,7 @@ addEventListener('pointerdown',e=>{ if(ult.active&&!ult.paused&&phase==='punch'&
 export function updateUlt(dt, player){
   if(arm<1){ arm=Math.min(1,arm+dt/10); setArm(arm); }
   if(!ult.active){
-    if(boss.ulted || boss.hp<=0 || player.hp<=0 || boss.phase!==2 || boss.phaseTime<ULT.delay || boss.state==='compass') return;
+    if(boss.ulted || boss.broken || boss.hp<=0 || player.hp<=0 || boss.phase!==2 || boss.phaseTime<ULT.delay || boss.state==='compass') return;
     boss.ulted=ult.active=true; taps=0; need=ULT.tapsMin+Math.floor(Math.random()*(ULT.tapsMax-ULT.tapsMin+1));
     const ax=boss.pos.x-player.pos.x, az=boss.pos.z-player.pos.z, l=Math.hypot(ax,az)||1;
     boss.pos.set(player.pos.x+ax/l*2.4,0,player.pos.z+az/l*2.4); go('appear',5); sfx('akazavoice2.mp3'); say('溃烂的左眼、碎裂的肋骨、');

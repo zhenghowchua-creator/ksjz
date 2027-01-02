@@ -1,7 +1,8 @@
-import { BOSS, PLAYER, PLUNGE, SPEAKER, SHIEN, PERFECT_DODGE } from './config.js';
+import { drain } from './poise.js';
+import { BOSS, PLAYER, PLUNGE, POISE, LIVES, SPEAKER, SHIEN, PERFECT_DODGE } from './config.js';
 import { scene, camera, renderer, updateWorld, ISLAND_R } from './world.js';
 import { player, resetPlayer, updatePlayer, attack, jump, dodge, hurtPlayer, showBlades } from './player.js';
-import { boss, resetBoss, updateBoss, damageBoss, staggerBoss } from './boss.js';
+import { boss, resetBoss, updateBoss, damageBoss } from './boss.js';
 import { sfx, bgm, walk, countdown, setLoop } from './audio.js';
 
 import { updateSky } from './skyisland.js';
@@ -34,10 +35,10 @@ function useWeapon(){
 }
 function evade(){ cancelFlow(); if(dodge(view.third?view.heading:null)) cancelGuard(); }
 const clear=()=>visible(player.pos,boss.pos,.1); // 中间有石柱则打不到
-function deal(n){
+function deal(n,evade=0){
   if(over||boss.hp<=0) return;
-  const done=damageBoss(n);
-  if(done){ player.hurt=PLAYER.regenDelay; if(boss.phase===3) sp.energy=Math.min(SPEAKER.max,sp.energy+1); sparks({x:boss.pos.x,y:1.2,z:boss.pos.z},0xff5a4a,14); }
+  const done=damageBoss(n,evade,player.pos);
+  if(done){ player.hurt=PLAYER.regenDelay; sparks({x:boss.pos.x,y:1.2,z:boss.pos.z},0xff5a4a,14); }
 }
 function reflect(n){ // 格挡反弹：不飘数字，同样算造成伤害
   if(damageBoss(n)) player.hurt=PLAYER.regenDelay;
@@ -47,8 +48,8 @@ function plungeImpact(){
   if(player.shien){ goldRing(player.pos,PLUNGE.radius,0xb266ff); flameWave(player.pos,PLUNGE.radius,true); }
   else goldRing(player.pos,PLUNGE.radius);
   if(Math.hypot(boss.pos.x-player.pos.x,boss.pos.z-player.pos.z)<PLUNGE.radius && boss.hp>0 && clear()){
-    sfx('blood2.mp3'); const n=Math.round((PLAYER.damage+Math.floor(Math.random()*6))*PLUNGE.multiplier);
-    const before=boss.hp; deal(n); if(player.shien) heal(SHIEN.heal); // 按实际扣掉的血量吸血
+    const n=Math.round((PLAYER.damage+Math.floor(Math.random()*6))*PLUNGE.multiplier);
+    const before=boss.hp; deal(n,POISE.evadePlunge); if(boss.hp<before){ drain(boss,POISE.plunge); if(player.shien) heal(SHIEN.heal); } // 按实际扣掉的血量吸血
     player.hp=Math.min(PLAYER.hp,player.hp+Math.max(0,before-boss.hp)*PLUNGE.lifesteal);
   }
 }
@@ -57,7 +58,7 @@ function strike(){
   const facing=(-Math.sin(player.yaw)*dx-Math.cos(player.yaw)*dz)/(d||1);
   if(boss.hp<=0 || !clear() || d>(player.shien?SHIEN.range:PLAYER.range) || (!view.third && facing<.6)) return;
   const n=PLAYER.damage+Math.floor(Math.random()*6);
-  sfx(Math.random()<.5?'blood1.mp3':'blood2.mp3'); deal(n); if(player.shien) heal(SHIEN.heal);
+  const before=boss.hp; deal(n,POISE.evade); if(boss.hp<before && player.shien) heal(SHIEN.heal);
 }
 let hitstop=0;
 function onBossHit(raw){
@@ -65,7 +66,7 @@ function onBossHit(raw){
   if(player.invuln>0){ if(player.dodgeAge<=PERFECT_DODGE && !player.perfect){ player.perfect=true; perfectDodge(); hitstop=.1; } return; }
   const at={x:(player.pos.x*3+boss.pos.x)/4,y:1.35,z:(player.pos.z*3+boss.pos.z)/4};
   const {damage:n,result}=resolveHit(raw);
-  if(result==='parry'){ gain(5); sfx('bigparry.mp3'); sparks(at,0xfff2c0,90); sparks(at,0xff9a30,50); flash(at,1.6); player.parry=.35; player.shake=.4; hitstop=.12; staggerBoss(.45); return; }
+  if(result==='parry'){ gain(5); sfx('bigparry.mp3'); sparks(at,0xfff2c0,90); sparks(at,0xff9a30,50); flash(at,1.6); player.parry=.35; player.shake=.4; hitstop=.12; drain(boss,POISE.parry); return; }
   if(!hurtPlayer(n)) return;
   if(result==='block'){ gain(1); sfx('smallparry.mp3'); sparks(at,0xffc860,22); player.shake=.12; } else { sparks(at); sfx('akazapunch.mp3'); }
   $('flash').style.opacity=1; setTimeout(()=>$('flash').style.opacity=0,150);
@@ -142,7 +143,9 @@ function frame(now){
   if(live){
     updateAfter(dt);
     $('speaker').hidden=boss.phase!==3||sp.used; $('speaker').style.opacity=canUse(player)?1:.45;
-    $('energy').style.width=sp.energy/SPEAKER.max*100+'%';
+    $('poise').style.width=boss.poise/POISE.max*100+'%';
+    [...$('lives').children].forEach((d,i)=>d.classList.toggle('off',i>=LIVES-boss.phase+1));
+
     const kx=keys.has('KeyD')-keys.has('KeyA'), ky=keys.has('KeyS')-keys.has('KeyW');
     if(updatePlayer(dt, ult.active?{x:0,y:0}:kx||ky?{x:kx,y:ky}:input)) plungeImpact();
     updateSkills(dt); $('shienBar').style.width=(player.shien>0?player.shien/SHIEN.time:skill.energy/SHIEN.max)*100+'%';
@@ -157,7 +160,7 @@ function frame(now){
     $('red').style.opacity=player.hp<=0?.5:0;
     $('red').classList.toggle('low', player.hp>0 && player.hp<=PLAYER.hp*.18);
     $('count').textContent=ult.left>0?Math.ceil(ult.left):''; setLoop(countdown, ult.left>0);
-    if(boss.phase===3&&!sp.used&&boss.state==='transition') $('taps').textContent='获得道具：音响';
+    if(boss.phase===3&&!sp.used&&boss.state==='transition') $('taps').textContent='获得道具：音响（打空允中后可用）';
     else if(!ult.active) $('taps').textContent='';
     if(player.hp<=0||boss.hp<=0) setLoop(bgm,false);
     $('hp').style.width=player.hp/PLAYER.hp*100+'%'; $('bossHp').style.width=boss.hp/BOSS.hp*100+'%';

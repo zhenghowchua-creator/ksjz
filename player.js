@@ -57,7 +57,7 @@ export function updatePlayer(dt, input){
   let x=dead?0:input.x, z=dead?0:input.y;
   player.moving=Math.hypot(x,z)>.1; player.stick=Math.atan2(x,z);
   if(player.dodge>0 && !x && !z) z=-1;
-  const speed=player.dodge>0?PLAYER.dodgeSpeed:PLAYER.speed*(player.guarding?GUARD.move:1)*(player.charging?.7:1);
+  const speed=player.dodge>0?PLAYER.dodgeSpeed:PLAYER.speed*(player.guarding?GUARD.move:1)*(player.flowing?.5:1)*(player.rooted?0:1);
   const rate=player.bound?0:player.slow*(player.boost>0?2:1);
   player.dodgeAge+=dt;
   if(player.dodge>0 && player.dodgeDir!=null){ // 第三人称：朝角色面向起步，摇杆可中途转向
@@ -85,7 +85,7 @@ export function updatePlayer(dt, input){
   const t=player.swing, [from,to]=SWINGS[Math.max(0,player.combo)];
   let o=IDLE;
   player.parry=Math.max(0,(player.parry??0)-dt);
-  if(player.iai>0) o=[.12,-.42,-.5,-.15,1.45,1.5].map((v,i)=>i===0?v+Math.sin(player.iai/.45*Math.PI*2)*.14:v); // 抽刀一寸再收回
+  if(player.iai>0) o=[.12,-.52,-.5,-.15,1.45,1.5].map((v,i)=>i===0?v+Math.sin(player.iai/.45*Math.PI*2)*.14:v); // 抽刀一寸再收回
   else if(player.plunge) o=PLUNGE_POSE;
   else if(player.parry>0) o=[-.02,-.08,-.6,.9,.9,-.5];   // 弹开
   else if(player.guarding) o=[.18,-.2,-.5,.25,1.25,.15]; // 横刀
