@@ -26,4 +26,4 @@ export const GUARD = { max:100, rate:100/3, window:.18, failCost:50, reduce:.3, 
 export const PERFECT_DODGE = .15;
 // 心流：持续、敌人速度倍率、点按/蓄力时间、每道剑气伤害与回血
 export const FLOW = { time:1.5, scale:.3, chargeScale:.1, tap:.2, step:.7, maxHold:3, range:12, damage:45, heal:.01 };
-export const SHIEN = { max:70, time:20, heal:.01, cooldown:.28, range:4.2, burn:4, burnTime:3, wave:10, waveRate:.6 };
+export const SHIEN = { max:50, time:20, heal:.01, cooldown:.28, range:4.2, burn:4, burnTime:3, wave:10, waveRate:.6 };

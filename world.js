@@ -36,12 +36,13 @@ function mesh(geo, color, x,y,z, map){
 }
 const floor=stoneTexture(38); floor.repeat.set(12,12);
 const wall=stoneTexture(48); wall.repeat.set(3,3);
-export const ISLAND_R = 22;
+export const ISLAND_R = 26;
 export const island=mesh(new THREE.CylinderGeometry(ISLAND_R+.4,ISLAND_R-3,4,96), 0xffffff, 0,-2,0, floor);
 // 庭院石柱
 export const pillars=[];
 for(let i=0;i<11;i++){ // 石柱随机立在岛缘
   const a=(i+Math.random()*.7)/11*Math.PI*2, r=ISLAND_R-1.6-Math.random()*1.5;
+  if(Math.sin(a)<-.85) continue; // 给雕像留位置
   pillars.push(mesh(new THREE.CylinderGeometry(.45,.55,4,12), 0xffffff, Math.cos(a)*r,2,Math.sin(a)*r, wall));
 }
 // 断裂的岛缘：只向外参差，保证可走范围始终在地面上
@@ -54,7 +55,7 @@ for(let i=0;i<rim.count;i++){
 island.geometry.computeVertexNormals();
 // 地面按世界坐标平铺（16 米一张），岛缘变形不会拉伸贴图；侧面单独用岩石材质
 const pos=island.geometry.attributes.position, uv=island.geometry.attributes.uv;
-for(let i=0;i<pos.count;i++) uv.setXY(i,pos.getX(i)/16,pos.getZ(i)/16);
+for(let i=0;i<pos.count;i++) uv.setXY(i,pos.getX(i)/8,pos.getZ(i)/8);
 const cliff=new THREE.MeshStandardMaterial({color:0x5b5348,roughness:1});
 floor.repeat.set(4,4);
 island.material=[cliff,island.material,cliff];

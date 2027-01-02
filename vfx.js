@@ -116,16 +116,16 @@ export function flameWave(at,radius,violet){ // 三层火浪由中心向外扩�
     glow.spawn({x:at.x+Math.cos(a)*r,y:.15,z:at.z+Math.sin(a)*r},violet?0x9b30ff:i%2?0xff3a0a:0xff8a20,3,1,2.5,-1);
   }
 }
-const fires=[], EDGE=[[150,-12],[30,-18],[-90,-18],[-210,-11],[-330,0],[-425,20]]; // 模型刀身中线 [z,y]
+const fires=[], EDGE=[[18,8],[0,7.8],[-15,8.1],[-30,9],[-43,9.7]]; // 太刀刀身中线 [z,y]
 export function bladeFire(group){ // 沿刀身弧线贴火焰
   for(let i=0;i<11;i++){
     const t=i/10*(EDGE.length-1), n=Math.min(EDGE.length-2,Math.floor(t)), k=t-n;
     const z=EDGE[n][0]+(EDGE[n+1][0]-EDGE[n][0])*k, y=EDGE[n][1]+(EDGE[n+1][1]-EDGE[n][1])*k;
     const s=new THREE.Sprite(new THREE.SpriteMaterial({...glowMat(soft,i%2?0xff2a05:0xff6a12),opacity:.55}));
-    s.position.set(0,(y-3)/880,(z-330)/880); s.userData.y=s.position.y; group.add(s); fires.push(s);
+    s.position.set(0,(y-8.6)/90,(z-33.5)/90); s.userData.y=s.position.y; group.add(s); fires.push(s);
   }
 }
-export const flickerBlades=(on,tint)=>fires.forEach(s=>{ s.visible=on; s.userData.c??=s.material.color.getHex(); s.material.color.set(tint??s.userData.c); s.scale.set(.04+Math.random()*.025,.055+Math.random()*.05,1); s.position.y=s.userData.y+Math.random()*.012; });
+export const flickerBlades=(on,tint)=>fires.forEach(s=>{ s.visible=on; s.userData.c??=s.material.color.getHex(); s.material.color.set(tint??s.userData.c); s.scale.set(.07+Math.random()*.04,.11+Math.random()*.09,1); s.position.y=s.userData.y+Math.random()*.012; });
 export const aura=at=>glow.spawn(at,0x9b30ff,2,.4,2,-1);
 export function slash(from,to,bend,color=0xffffff,width=.07,hold=0){ // 矩形混合闪电形剑气，hold 秒后淡出
   const d=to.clone().sub(from), side=new THREE.Vector3(-d.z,0,d.x).normalize(), N=9;
@@ -147,4 +147,23 @@ export function crossFlash(at){ // 细十字白光
     const s=new THREE.Sprite(new THREE.SpriteMaterial({color:0xffffff,blending:THREE.AdditiveBlending,depthTest:false,transparent:true}));
     s.position.copy(at); s.scale.set(w,h,1); scene.add(s); setTimeout(()=>{ scene.remove(s); s.material.dispose(); },220);
   }
+}
+export function fracture(center,size,color,hold){ // 直接劈在目标身上的硬质折线剑气，带大角度分叉
+  const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion), up=new THREE.Vector3(0,1,0).applyQuaternion(camera.quaternion);
+  const g=new THREE.Group(), mat=new THREE.MeshBasicMaterial({color,transparent:true,depthTest:false});
+  const at=(x,y)=>center.clone().addScaledVector(right,x).addScaledVector(up,y);
+  const seg=(a,b,w)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(w,w,a.distanceTo(b)),mat); m.position.copy(a).lerp(b,.5); m.lookAt(b); g.add(m); };
+  const angle=Math.random()*6.28, c=Math.cos(angle), s=Math.sin(angle), rnd=()=>Math.random()-.5;
+  let prev=null;
+  for(let i=0;i<=6;i++){
+    const u=(i/6-.5)*size*1.8, v=i%6?(i%2?1:-1)*(.15+Math.random()*.3)*size*.6:0, x=u*c-v*s, y=u*s+v*c, p=at(x,y);
+    if(prev) seg(prev,p,.022);
+    if(i>0&&i<6&&i%2){ const a=angle+(rnd()>0?1:-1)*(.9+Math.random()*.7), l=size*(.35+Math.random()*.4);
+      const q=at(x+Math.cos(a)*l*.5+rnd()*.3,y+Math.sin(a)*l*.5+rnd()*.3); seg(p,q,.013); seg(q,at(x+Math.cos(a)*l,y+Math.sin(a)*l),.007); }
+    prev=p;
+  }
+  scene.add(g); const start=performance.now();
+  const fade=()=>{ mat.opacity=Math.min(1,1-((performance.now()-start)/1000-hold)/.25);
+    if(mat.opacity>0) requestAnimationFrame(fade); else { scene.remove(g); g.children.forEach(m=>m.geometry.dispose()); mat.dispose(); } };
+  fade();
 }

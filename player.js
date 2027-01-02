@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { attachKatana, GUARD_Z } from './katana.js';
 import { collide } from './collision.js';
 import { PLAYER, PLUNGE, GUARD, PERFECT_DODGE, SHIEN } from './config.js';
 import { camera, loadModel, ISLAND_R } from './world.js';
@@ -14,12 +15,8 @@ const SWINGS=[
   [[.15,0,-.35,1.7,.05,0],      [.08,-.38,-.65,-.55,.1,0]],   // 上段直劈
 ];
 export const player = { pos:new THREE.Vector3(0,0,14), yaw:0, pitch:0 };
-// 模型里刀尖朝 -z，握柄中心在 (0,3,330)，全长 880
-const BLADE_SCALE=1/880;
-const blade=new THREE.Group(); camera.add(blade);
-const temp=new THREE.Mesh(new THREE.BoxGeometry(.015,.035,.8), new THREE.MeshStandardMaterial({color:0xcfd8e6,metalness:.8,roughness:.25}));
-temp.position.z=-.45; blade.add(temp);
-loadModel('blade.glb', 1, m=>{ m.position.set(0,-3*BLADE_SCALE,-330*BLADE_SCALE); blade.remove(temp); blade.add(m); });
+const blade=new THREE.Group(), saya=new THREE.Group(); camera.add(blade); blade.add(saya);
+saya.visible=false; attachKatana(blade,saya);
 export const bladeGroups=[blade];
 export function resetPlayer(){
   Object.assign(player,{ hp:PLAYER.hp, vy:0, y:0, cd:0, swing:1, hand:0, dodge:0, hurt:0, shake:0, airSlash:0, dodgeCd:0, combo:-1, doubled:false, plunge:false, boost:0, dodgeAge:9, iai:0, shien:0, spin:0, slow:1, noDodge:false, bound:false, invuln:0, stamina:PLAYER.stamina, rest:0, fall:0 });
@@ -36,8 +33,8 @@ export function attack(onHit){
 }
 export function jump(){
   if(player.bound || player.slow<1) return;
-  if(player.y===0) player.vy=PLAYER.jump;
-  else if(player.airSlash>0 && !player.doubled){ Object.assign(player,{doubled:true,vy:PLAYER.jump,airSlash:0}); }
+  if(player.y===0){ player.vy=PLAYER.jump; sfx('jump.mp3'); }
+  else if(player.airSlash>0 && !player.doubled){ sfx('jump.mp3'); Object.assign(player,{doubled:true,vy:PLAYER.jump,airSlash:0}); }
 }
 export function showBlades(on){ blade.visible=on; }
 // 刚冲刺时仍按起步位置判定：本来会打中的攻击算“极限闪避”
@@ -60,7 +57,7 @@ export function updatePlayer(dt, input){
   let x=dead?0:input.x, z=dead?0:input.y;
   player.moving=Math.hypot(x,z)>.1; player.stick=Math.atan2(x,z);
   if(player.dodge>0 && !x && !z) z=-1;
-  const speed=player.dodge>0?PLAYER.dodgeSpeed:PLAYER.speed*(player.guarding?GUARD.move:1);
+  const speed=player.dodge>0?PLAYER.dodgeSpeed:PLAYER.speed*(player.guarding?GUARD.move:1)*(player.charging?.7:1);
   const rate=player.bound?0:player.slow*(player.boost>0?2:1);
   player.dodgeAge+=dt;
   if(player.dodge>0 && player.dodgeDir!=null){ // 第三人称：朝角色面向起步，摇杆可中途转向
@@ -96,6 +93,7 @@ export function updatePlayer(dt, input){
     const [a,b,k]=t<.25?[IDLE,from,t/.25]:t<.62?[from,to,((t-.25)/.37)**.6]:[to,IDLE,(t-.62)/.38];
     o=a.map((v,i)=>v+(b[i]-v)*k);
   }
+  saya.visible=player.iai>0; saya.position.z=-GUARD_Z-.07; // 刀拔出一小截
   blade.position.set(o[0],o[1],o[2]); blade.rotation.set(o[3],o[4],o[5]);
   return landed;
 }

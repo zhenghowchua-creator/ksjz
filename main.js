@@ -1,5 +1,5 @@
 import { BOSS, PLAYER, PLUNGE, SPEAKER, SHIEN, PERFECT_DODGE } from './config.js';
-import { scene, camera, renderer, updateWorld } from './world.js';
+import { scene, camera, renderer, updateWorld, ISLAND_R } from './world.js';
 import { player, resetPlayer, updatePlayer, attack, jump, dodge, hurtPlayer, showBlades } from './player.js';
 import { boss, resetBoss, updateBoss, damageBoss, staggerBoss } from './boss.js';
 import { sfx, bgm, walk, countdown, setLoop } from './audio.js';
@@ -25,6 +25,9 @@ const $=id=>document.getElementById(id);
 const input={x:0,y:0}, keys=new Set();
 let running=false, over=true, stickId=null, lookId=null, last={};
 
+function keepOnIsland(p){ // 任何招式位移后都不能出场地
+  const k=(ISLAND_R-.8)/Math.hypot(p.x,p.z); if(k<1){ p.x*=k; p.z*=k; }
+}
 function useWeapon(){
   if(player.bound || player.guarding || pressFlow()) return;
   attack(()=>{ shienSwing(); strike(); });
@@ -146,7 +149,7 @@ function frame(now){
     $('shien').style.opacity=skill.energy>=SHIEN.max||player.shien>0?1:.4; $('attack').textContent=skill.flow>0?'居':'斩'; $('flow').classList.toggle('on',skill.flow>0);
     updateGuard(dt); $('posture').style.width=guard.posture+'%';
     updateUlt(dt, player); if(!ult.active) updateBoss(dt*timeScale(), player, onBossHit);
-    updateCompass(dt*timeScale(), player, onBossHit, reflect); collide(boss.pos,.5); // 反弹伤害不飘数字
+    updateCompass(dt*timeScale(), player, onBossHit, reflect); collide(boss.pos,.5); keepOnIsland(boss.pos); // 反弹伤害不飘数字
     $('boss').style.display=boss.hp>0?'':'none';
     updateWorld(dt*timeScale()); updateSky(dt); updateFx(dt*timeScale()); updateFinale(dt,player,boss);
     $('dodge').style.opacity=player.dodgeCd>0||player.stamina<PLAYER.dodgeCost?.35:1;

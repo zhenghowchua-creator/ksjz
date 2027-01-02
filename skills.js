@@ -4,7 +4,7 @@ import { PLAYER, FLOW, SHIEN } from './config.js';
 import { player } from './player.js';
 import { boss } from './boss.js';
 import { activeBlade, spawnGhost } from './hero.js';
-import { slash, aura, sparks, crossFlash } from './vfx.js';
+import { slash, fracture, aura, sparks, crossFlash } from './vfx.js';
 import { sfx, volume } from './audio.js';
 export const skill={ flow:0, held:null, count:0, energy:0, combo:0 }; // held：按住普攻的秒数
 const charge=new Audio('xuli.mp3'), queue=[];
@@ -14,12 +14,13 @@ const reach=r=>boss.hp>0 && Math.hypot(boss.pos.x-player.pos.x,boss.pos.z-player
 const chest=p=>p.clone().setY(p.y+1);
 export const heal=rate=>player.hp=Math.min(PLAYER.hp,player.hp+PLAYER.hp*rate);
 export const charging=()=>skill.held!==null && skill.held>=FLOW.tap;
+const tiers=()=>player.shien?[3,8]:[2,5]; // 点按道数、蓄满道数
 export const timeScale=()=>charging()?FLOW.chargeScale:skill.flow>0?FLOW.scale:1; // 只放慢敌人和特效
-function endFlow(){ skill.flow=0; skill.held=null; skill.count=0; charge.pause(); }
+function endFlow(){ player.charging=false; skill.flow=0; skill.held=null; skill.count=0; charge.pause(); }
 export function resetSkills(hit){ deal=hit; endFlow(); queue.length=0; skill.energy=skill.combo=0; burn=0; player.iai=player.shien=0; }
 export const cancelFlow=()=>{ if(skill.flow>0){ endFlow(); player.iai=0; } };
 export function perfectDodge(){
-  skill.flow=FLOW.time; spawnGhost(player.dodgeFrom??player.pos);
+  skill.flow=FLOW.time; sfx('xinliu.mp3'); spawnGhost(player.dodgeFrom??player.pos);
   sparks({x:player.pos.x,y:1.2,z:player.pos.z},0xffffff,40);
 }
 export const gain=n=>{ if(!player.shien) skill.energy=Math.min(SHIEN.max,skill.energy+n); };
@@ -29,21 +30,21 @@ export function startShien(){
 }
 export function pressFlow(){ // 返回 true 表示这次按键交给心流
   if(skill.flow<=0 || player.bound) return false;
-  if(skill.held===null){ skill.held=0; skill.count=2; }
+  if(skill.held===null){ skill.held=0; skill.count=tiers()[0]; }
   return true;
 }
 export function releaseFlow(){
   if(skill.held===null) return;
-  const n=player.shien?5:skill.count, grow=(n-2)/3; endFlow(); player.iai=.3;
+  const n=skill.count, [base,max]=tiers(), grow=(n-base)/(max-base); endFlow(); player.iai=.3;
   for(let i=0;i<n;i++) queue.push({ i, grow });
   wait=0;
 }
 function cut({ i, grow }){ // 一道闪电形剑气
   const range=FLOW.range+grow*6, from=chest(player.pos), hit=reach(range);
-  const to=hit ? chest(boss.pos) : from.clone().add(V(-Math.sin(player.yaw),0,-Math.cos(player.yaw)).multiplyScalar(range));
-  const bend=(i%2?-1:1)*(.3+Math.random()*(.4+grow));
-  slash(from,to,bend,player.shien?0xb266ff:0xffffff,.12+grow*.2,1); sfx('jianqi.mp3');
-  if(hit){ deal(FLOW.damage); heal(FLOW.heal+(player.shien?SHIEN.heal:0)); }
+  const to=hit ? chest(boss.pos) : from.clone().add(V(-Math.sin(player.yaw),0,-Math.cos(player.yaw)).multiplyScalar(6));
+  to.x+=(Math.random()-.5)*(.3+grow); to.y+=(Math.random()-.4)*(.4+grow*.6);
+  fracture(to,1.6+grow*1.6+(i%2)*.4,player.shien?0xc98cff:0xffffff,1); sfx('jianqi.mp3');
+  if(hit){ sfx('jianqigothit.mp3'); sparks(to,0xffffff,16); deal(FLOW.damage); heal(FLOW.heal+(player.shien?SHIEN.heal:0)); }
 }
 export function shienSwing(){ // 紫炎连段：第 3 击突进，第 4 击回旋斩并放出剑气
   if(!player.shien) return;
@@ -65,13 +66,14 @@ export function updateSkills(dt){ // 用真实时间
       const before=skill.held; skill.held+=dt;
       if(charging()){
         if(before<FLOW.tap){ charge.currentTime=0; charge.volume=volume; charge.play().catch(()=>{}); }
-        const n=Math.min(5,2+Math.floor((skill.held-FLOW.tap)/FLOW.step));
+        const [base,max]=tiers(), n=Math.min(max,base+Math.floor((skill.held-FLOW.tap)/(FLOW.step*3/(max-base))));
         if(n>skill.count){ skill.count=n; const p=activeBlade(); p.updateWorldMatrix(true,false); crossFlash(p.localToWorld(V(0,0,-.3))); }
         skill.flow=1; player.iai=.11; player.invuln=Math.max(player.invuln,.1); // 刀出鞘一点点，蓄力无敌
         if(skill.held>=FLOW.maxHold) releaseFlow();
       }
     } else if((skill.flow-=dt)<=0) endFlow();
   }
+  player.charging=charging();
   player.shien=Math.max(0,(player.shien??0)-dt); player.spin=Math.max(0,(player.spin??0)-dt);
   if(player.shien){
     aura({x:player.pos.x+(Math.random()-.5)*.8,y:player.y+Math.random()*.6,z:player.pos.z+(Math.random()-.5)*.8});

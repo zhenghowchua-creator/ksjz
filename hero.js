@@ -1,6 +1,7 @@
 // 第三人称主角（Tifa）：加载、握拳、按状态播放动画
 import * as THREE from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { goldRing } from './fx.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { scene, loadModel } from './world.js';
 import { player, bladeGroups } from './player.js';
@@ -10,13 +11,14 @@ import { IDLE, heroPose } from './clips.js';
 import { view } from './camera.js';
 import { bladeFire } from './vfx.js';
 import { HERO } from './characters.js';
+import { attachKatana, GUARD_Z } from './katana.js';
 import { track } from './loading.js';
 
 const root=new THREE.Group(), body=new THREE.Group(), sword=new THREE.Group(); root.add(body); scene.add(root,sword);
 root.visible=sword.visible=false;
-const sheath=new THREE.Mesh(new THREE.BoxGeometry(.035,.055,.74),new THREE.MeshStandardMaterial({color:0x141019,roughness:.35,metalness:.4}));
-sheath.visible=false; scene.add(sheath);
-loadModel('blade.glb',1,m=>{ m.position.set(0,-3/880,-330/880); sword.add(m); }); bladeFire(sword);
+const sheath=new THREE.Group(); body.add(sheath); attachKatana(sword,sheath); // 刀鞘挂在左腰
+sheath.position.set(.17,.96,.06); sheath.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,-1),new THREE.Vector3(.12,-.5,-1).normalize());
+bladeFire(sword);
 const byName=(model,n)=>{ let r; model.traverse(o=>{ if(!r && o.isBone && new RegExp(`^${n}_\\d+$`).test(o.name)) r=o; }); return r; };
 function makeFist(model,s,amount=1){
   const at=o=>o.getWorldPosition(new THREE.Vector3()), f=n=>['a','b','c'].map(k=>byName(model,`${s}_${n}_${k}`)).filter(Boolean);
@@ -68,15 +70,16 @@ function holdSword(){ // 手腕保持原样，只把刀柄放进拳心
 }
 const ghosts=[], white=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.35,depthWrite:false});
 export function spawnGhost(pos){ // 极限闪避留下的半透明残影
-  const g=clone(root); g.traverse(o=>{ if(o.isMesh){ o.material=white; o.castShadow=false; } });
+  const g=clone(root); const mat=white.clone(); g.traverse(o=>{ if(o.isMesh){ o.material=mat; o.castShadow=false; } });
+  for(let i=0;i<3;i++) setTimeout(()=>goldRing(pos,2.2+i*.8,0xffffff),i*160); // 墨滴般的三层波纹
   g.visible=true; g.position.set(pos.x,0,pos.z); if(!view.third) g.rotation.y=player.yaw+Math.PI;
-  scene.add(g); ghosts.push({ g, life:1.5 });
+  scene.add(g); ghosts.push({ g, mat, life:1.5 });
 }
 export const activeBlade=()=>view.third?sword:bladeGroups[0];
-export const hideHero=()=>{ root.visible=sword.visible=sheath.visible=false; };
+export const hideHero=()=>{ root.visible=sword.visible=false; };
 export function updateHero(dt, armed, enemy){
   root.visible=view.third; sword.visible=view.third&&armed;
-  for(let i=ghosts.length-1;i>=0;i--) if((ghosts[i].life-=dt)<=0){ scene.remove(ghosts[i].g); ghosts.splice(i,1); }
+  for(let i=ghosts.length-1;i>=0;i--) if((ghosts[i].mat.opacity=.35*(ghosts[i].life-=dt)/1.5)<=0){ scene.remove(ghosts[i].g); ghosts.splice(i,1); }
   const raw=Math.min(12,Math.hypot(player.pos.x-prev.x,player.pos.z-prev.z)/Math.max(dt,.001)); prev.copy(player.pos);
   spd+=(raw-spd)*(1-Math.exp(-dt*12)); const speed=spd; // 平滑速度，避免走跑来回跳
   const air=player.y>0;
@@ -100,10 +103,9 @@ export function updateHero(dt, armed, enemy){
   heading+=THREE.MathUtils.clamp(diff*(1-Math.exp(-dt*12)),-dt*11,dt*11); root.position.set(player.pos.x,player.y,player.pos.z); root.rotation.set(0,heading+(player.spin>0?player.spin/.34*Math.PI*2:0),0); view.heading=heading;
   body.rotation.set(-player.fall*player.fall*Math.PI/2,0,0);
   if(fingers) holdSword();
-  sheath.visible=player.iai>0;
-  if(player.iai>0){ // 刀身沿轴线抽出一寸再收回，鞘跟在刀后
-    const axis=new THREE.Vector3(0,0,-1).applyQuaternion(sword.quaternion);
-    sheath.quaternion.copy(sword.quaternion); sheath.position.copy(sword.position).addScaledVector(axis,.5);
-    sword.position.addScaledVector(axis,-Math.abs(Math.sin(player.iai/.45*Math.PI*2))*.13);
+  if(player.iai>0){ // 蓄力与居合：刀在鞘里，只拔出一小截
+    root.updateWorldMatrix(true,true);
+    sheath.getWorldQuaternion(sword.quaternion); sheath.getWorldPosition(sword.position);
+    sword.position.addScaledVector(new THREE.Vector3(0,0,1).applyQuaternion(sword.quaternion),GUARD_Z+.07);
   }
 }

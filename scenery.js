@@ -1,7 +1,8 @@
 // 外部场景模型：石柱替换、石地板烘焙成贴图
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { scene, renderer, island, pillars } from './world.js';
+import { addCircle } from './collision.js';
+import { scene, renderer, island, pillars, loadModel, ISLAND_R } from './world.js';
 import { track } from './loading.js';
 const BASE='https://huggingface.co/datasets/autbli/ksjz/resolve/main/';
 function load(file,use){
@@ -37,3 +38,7 @@ load('stoneground.glb',model=>{
   renderer.setRenderTarget(rt); renderer.render(stage,cam); renderer.setRenderTarget(null);
   const top=island.material[1]; top.map=tex; top.needsUpdate=true;
 });
+// 岛缘的雕像，正面朝向场地中心
+const statue=new THREE.Group(); statue.position.set(0,0,-(ISLAND_R-2.6)); scene.add(statue);
+loadModel('frank.glb',5,m=>statue.add(m));
+addCircle(statue.position.x,statue.position.z,2.2);
