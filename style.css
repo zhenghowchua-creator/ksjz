@@ -59,3 +59,6 @@ button:disabled{opacity:.35}
 #posture{background:#6fc6ff!important}
 #guard{position:fixed;right:calc(6vw + 46px);bottom:calc(10vh + 96px);width:60px;height:60px}
 .cine #guard{display:none!important}
+#shien{position:fixed;right:calc(6vw + 176px);bottom:10vh;width:56px;height:56px;font-size:13px;border-color:#b266ff}
+#shien .bar{display:block}#shienBar{background:#9b30ff!important}
+.cine #shien{display:none!important}

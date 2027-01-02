@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { targetPos } from './player.js';
 import { BOSS, MOVES, ULT, SPEAKER } from './config.js';
 import { scene, loadModel, ISLAND_R } from './world.js';
 import { bindRig } from './rig.js';
@@ -20,7 +21,7 @@ let route=null, routeAge=0;
 export const boss={ pos:root.position, root, body };
 export const limbs=()=>rig?.limbs??[];
 export function resetBoss(){
-  Object.assign(boss,{ hp:BOSS.hp, state:'chase', t:.8, move:null, i:0, flinch:0, dead:0, weak:false, stun:0, stagger:0, slow:0, ulted:false, phase:1, phaseTime:0, compassCd:MOVES.compass.first, intro:4, turned:0 });
+  Object.assign(boss,{ hp:BOSS.hp, state:'chase', t:.8, move:null, i:0, flinch:0, dead:0, weak:false, stun:0, stagger:0, chill:0, slow:0, ulted:false, phase:1, phaseTime:0, compassCd:MOVES.compass.first, intro:4, turned:0 });
   boss.pos.set(0,0,-4); body.rotation.set(0,0,0); body.position.y=0; rig?.setArm(1);
 }
 export function damageBoss(n){ // 返回实际伤害，0 表示无效
@@ -54,7 +55,7 @@ function pickMove(d){
 }
 export function punchImpact(m,damage,player,hit){ // 正面命中全额，拳路冲击波一半
   const fx=Math.sin(root.rotation.y), fz=Math.cos(root.rotation.y);
-  const dx=player.pos.x-boss.pos.x, dz=player.pos.z-boss.pos.z, d=Math.hypot(dx,dz)||1, along=dx*fx+dz*fz;
+  const aim=targetPos(), dx=aim.x-boss.pos.x, dz=aim.z-boss.pos.z, d=Math.hypot(dx,dz)||1, along=dx*fx+dz*fz;
   if(player.y<1.2){
     if(d<m.range && along/d>.4) hit(damage);
     else if(m.pathLength && along>0 && along<m.pathLength && Math.abs(dx*fz-dz*fx)<m.pathWidth) hit(damage/2);
@@ -94,14 +95,14 @@ export function updateBoss(dt, player, hit){
     return;
   }
   if(boss.phase===2) boss.phaseTime+=dt;
-  boss.compassCd-=dt;
+  boss.compassCd-=dt; boss.chill-=dt;
   if(boss.stagger>0){ boss.stagger-=dt; poseBoss(POSES.rest,k*.4); return; }
   if(boss.state==='compass'||boss.state==='scripted') return; // 由 compass.js 接管
   if(boss.stun>0){ boss.stun-=dt; poseBoss(POSES.rest,k); return; }
   if(boss.slow>0){ boss.slow-=dt; dt*=ULT.slowRate; }
   const to=player.pos.clone().sub(boss.pos), d=to.length(); to.normalize();
   const fwd=new THREE.Vector3(Math.sin(root.rotation.y),0,Math.cos(root.rotation.y));
-  const step=s=>{ boss.pos.addScaledVector(fwd,Math.min(s*dt,Math.max(0,d-1.3))); boss.pos.clampLength(0,ISLAND_R); };
+  const step=s=>{ boss.pos.addScaledVector(fwd,Math.min(s*dt*(boss.chill>0?.5:1),Math.max(0,d-1.3))); boss.pos.clampLength(0,ISLAND_R); };
   const face=()=>root.rotation.y=Math.atan2(to.x,to.z);
   const blocked=(boss.state==='chase'||boss.state==='approach') && !visible(boss.pos,player.pos);
   if(blocked && (routeAge-=dt)<=0){ route=waypoint(boss.pos,player.pos); routeAge=.3; }
@@ -141,6 +142,7 @@ export function updateBoss(dt, player, hit){
     if(boss.t<=0){
       gust(boss.pos,m.color);
       punchImpact(m,last&&m.finisher?m.finisher:m.damage,player,hit);
+      if(boss.stagger>0) return; // 本击被招架：招式已打断，不能再推进
       if(last) Object.assign(boss,{state:'recover',t:m.recover});
       else {
         boss.i++; boss.t=boss.i===m.seq.length-1?m.gap*2.8:m.gap;

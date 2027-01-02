@@ -52,6 +52,12 @@ for(let i=0;i<rim.count;i++){
   const k=jag[(Math.round(Math.atan2(x,z)/(Math.PI*2)*96)+96)%96]; rim.setX(i,x*k); rim.setZ(i,z*k);
 }
 island.geometry.computeVertexNormals();
+// 地面按世界坐标平铺（16 米一张），岛缘变形不会拉伸贴图；侧面单独用岩石材质
+const pos=island.geometry.attributes.position, uv=island.geometry.attributes.uv;
+for(let i=0;i<pos.count;i++) uv.setXY(i,pos.getX(i)/16,pos.getZ(i)/16);
+const cliff=new THREE.MeshStandardMaterial({color:0x5b5348,roughness:1});
+floor.repeat.set(4,4);
+island.material=[cliff,island.material,cliff];
 const crackMat=new THREE.MeshBasicMaterial({color:0x0a0806});
 for(let i=0;i<16;i++){ // 从边缘向内的裂缝
   let a=Math.random()*Math.PI*2, r=ISLAND_R+.6;

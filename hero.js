@@ -13,6 +13,8 @@ import { track } from './loading.js';
 
 const root=new THREE.Group(), body=new THREE.Group(), sword=new THREE.Group(); root.add(body); scene.add(root,sword);
 root.visible=sword.visible=false;
+const sheath=new THREE.Mesh(new THREE.BoxGeometry(.035,.055,.74),new THREE.MeshStandardMaterial({color:0x141019,roughness:.35,metalness:.4}));
+sheath.visible=false; scene.add(sheath);
 loadModel('blade.glb',1,m=>{ m.position.set(0,-3/880,-330/880); sword.add(m); }); bladeFire(sword);
 const byName=(model,n)=>{ let r; model.traverse(o=>{ if(!r && o.isBone && new RegExp(`^${n}_\\d+$`).test(o.name)) r=o; }); return r; };
 function makeFist(model,s,amount=1){
@@ -64,7 +66,7 @@ function holdSword(){ // 手腕保持原样，只把刀柄放进拳心
   sword.lookAt(sword.position.clone().sub(want)); // 刀身角度以动画为准，手去握刀
 }
 export const activeBlade=()=>view.third?sword:bladeGroups[0];
-export const hideHero=()=>{ root.visible=sword.visible=false; };
+export const hideHero=()=>{ root.visible=sword.visible=sheath.visible=false; };
 export function updateHero(dt, armed, enemy){
   root.visible=view.third; sword.visible=view.third&&armed;
   const raw=Math.min(12,Math.hypot(player.pos.x-prev.x,player.pos.z-prev.z)/Math.max(dt,.001)); prev.copy(player.pos);
@@ -75,7 +77,7 @@ export function updateHero(dt, armed, enemy){
   land=Math.max(0,land-dt*4); flinch-=dt; time+=dt;
   if(!view.third) return;
   phase+=dt*Math.min(13,speed*2.1); // 步频随速度，减少滑步
-  const pose=heroPose({ dead:player.hp<=0, plunge:player.plunge, guard:player.guarding, parry:player.parry, swing:player.swing, combo:Math.max(0,player.combo),
+  const pose=heroPose({ dead:player.hp<=0, plunge:player.plunge, guard:player.guarding, parry:player.parry, iai:player.iai, swing:player.swing, combo:Math.max(0,player.combo),
     hurt:flinch, dash:player.dodge>0, air, vy:player.vy, land, speed, phase, time });
   blend(cur,pose,1-Math.exp(-dt*(player.parry>0?45:player.swing<1?38:14)));
   const h=Math.min(dt,.033);
@@ -87,7 +89,13 @@ export function updateHero(dt, armed, enemy){
   const ex=enemy.pos.x-player.pos.x, ez=enemy.pos.z-player.pos.z;
   const target=player.swing<1 ? (enemy.hp>0&&Math.hypot(ex,ez)<6?Math.atan2(ex,ez):heading) : player.guarding&&enemy.hp>0&&Math.hypot(ex,ez)<6?Math.atan2(ex,ez):player.moving?moveHeading():heading;
   const diff=Math.atan2(Math.sin(target-heading),Math.cos(target-heading));
-  heading+=THREE.MathUtils.clamp(diff*(1-Math.exp(-dt*12)),-dt*11,dt*11); root.position.set(player.pos.x,player.y,player.pos.z); root.rotation.set(0,heading,0); view.heading=heading;
+  heading+=THREE.MathUtils.clamp(diff*(1-Math.exp(-dt*12)),-dt*11,dt*11); root.position.set(player.pos.x,player.y,player.pos.z); root.rotation.set(0,heading+(player.spin>0?player.spin/.34*Math.PI*2:0),0); view.heading=heading;
   body.rotation.set(-player.fall*player.fall*Math.PI/2,0,0);
   if(fingers) holdSword();
+  sheath.visible=player.iai>0;
+  if(player.iai>0){ // 刀身沿轴线抽出一寸再收回，鞘跟在刀后
+    const axis=new THREE.Vector3(0,0,-1).applyQuaternion(sword.quaternion);
+    sheath.quaternion.copy(sword.quaternion); sheath.position.copy(sword.position).addScaledVector(axis,.5);
+    sword.position.addScaledVector(axis,-Math.abs(Math.sin(player.iai/.45*Math.PI*2))*.13);
+  }
 }

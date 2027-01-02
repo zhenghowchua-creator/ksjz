@@ -21,4 +21,8 @@ export const RASEN = { stance:3, slamRadius:6, beats:48, beatGap:.38, beatLife:1
 export const CAMERA = { pitchDown:-1, pitchUp:.55, kneeHeight:.55, nearHeight:1 };
 
 // 格挡：玄罡上限、每秒消耗/恢复、精准窗口、落空惩罚、减伤、移速倍率
-export const GUARD = { max:100, rate:100/3, window:.1, failCost:50, reduce:.3, move:.35 };
+export const GUARD = { max:100, rate:100/3, window:.18, failCost:50, reduce:.3, move:.35 };
+// 极限闪避窗口、居合与紫炎
+export const PERFECT_DODGE = .15;
+export const IAI = { time:.45, range:12, damage:60, heal:.03, slowTime:2 };
+export const SHIEN = { max:70, time:30, cooldown:.28, range:4.2, burn:4, burnTime:3, wave:10, waveRate:.6 };

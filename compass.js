@@ -1,5 +1,6 @@
 // 破坏杀·罗针：每一式是一个生成器，按帧推进
 import * as THREE from 'three';
+import { targetPos } from './player.js';
 import { MOVES, RASEN } from './config.js';
 import { scene } from './world.js';
 import { boss, poseBoss, punchImpact } from './boss.js';
@@ -11,7 +12,7 @@ import { sfx } from './audio.js';
 
 let gen=null, ctx, warn=null;
 const P=()=>ctx.player.pos;
-const dist=()=>Math.hypot(boss.pos.x-P().x, boss.pos.z-P().z);
+const dist=()=>{ const a=targetPos(); return Math.hypot(boss.pos.x-a.x, boss.pos.z-a.z); };
 const strikeIf=(range,n)=>{ if(dist()<range) ctx.hit(n); };
 const face=()=>boss.root.rotation.y=Math.atan2(P().x-boss.pos.x, P().z-boss.pos.z);
 function place(angle,r){ // 相对玩家视线：0 前，正数偏左

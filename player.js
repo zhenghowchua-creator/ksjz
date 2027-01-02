@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { collide } from './collision.js';
-import { PLAYER, PLUNGE, GUARD } from './config.js';
+import { PLAYER, PLUNGE, GUARD, PERFECT_DODGE, SHIEN } from './config.js';
 import { camera, loadModel, ISLAND_R } from './world.js';
 import { sfx, walk, setLoop } from './audio.js';
 
@@ -22,7 +22,7 @@ temp.position.z=-.45; blade.add(temp);
 loadModel('blade.glb', 1, m=>{ m.position.set(0,-3*BLADE_SCALE,-330*BLADE_SCALE); blade.remove(temp); blade.add(m); });
 export const bladeGroups=[blade];
 export function resetPlayer(){
-  Object.assign(player,{ hp:PLAYER.hp, vy:0, y:0, cd:0, swing:1, hand:0, dodge:0, hurt:0, shake:0, airSlash:0, dodgeCd:0, combo:-1, doubled:false, plunge:false, boost:0, slow:1, noDodge:false, bound:false, invuln:0, stamina:PLAYER.stamina, rest:0, fall:0 });
+  Object.assign(player,{ hp:PLAYER.hp, vy:0, y:0, cd:0, swing:1, hand:0, dodge:0, hurt:0, shake:0, airSlash:0, dodgeCd:0, combo:-1, doubled:false, plunge:false, boost:0, dodgeAge:9, iai:0, shien:0, spin:0, slow:1, noDodge:false, bound:false, invuln:0, stamina:PLAYER.stamina, rest:0, fall:0 });
   player.pos.set(0,0,14); player.yaw=player.pitch=0;
 }
 export function attack(onHit){
@@ -32,7 +32,7 @@ export function attack(onHit){
   }
   if(player.cd>0 || player.plunge) return;
   if(player.y>0) player.airSlash=PLUNGE.window;
-  player.cd=PLAYER.cooldown; player.swing=0; player.combo=(player.combo+1)%SWINGS.length; sfx('swordswing.mp3'); onHit();
+  player.cd=player.shien?SHIEN.cooldown:PLAYER.cooldown; player.swing=0; player.combo=(player.combo+1)%SWINGS.length; sfx('swordswing.mp3'); onHit();
 }
 export function jump(){
   if(player.bound || player.slow<1) return;
@@ -40,9 +40,11 @@ export function jump(){
   else if(player.airSlash>0 && !player.doubled){ Object.assign(player,{doubled:true,vy:PLAYER.jump,airSlash:0}); }
 }
 export function showBlades(on){ blade.visible=on; }
+// 刚冲刺时仍按起步位置判定：本来会打中的攻击算“极限闪避”
+export const targetPos=()=>player.dodgeAge<=PERFECT_DODGE?player.dodgeFrom:player.pos;
 export function dodge(heading){ // 返回是否成功冲刺
   if(player.noDodge || player.dodgeCd>0 || player.stamina<PLAYER.dodgeCost) return false;
-  player.dodgeDir=heading;
+  player.dodgeDir=heading; player.dodgeFrom=player.pos.clone(); player.dodgeAge=0; player.perfect=false;
   Object.assign(player,{ stamina:player.stamina-PLAYER.dodgeCost, dodge:PLAYER.dodgeTime, invuln:PLAYER.dodgeInvuln,
     dodgeCd:PLAYER.dodgeTime+PLAYER.dodgeCooldown, rest:PLAYER.dodgeTime+PLAYER.staminaDelay, cd:0 });
   return true;
@@ -60,7 +62,9 @@ export function updatePlayer(dt, input){
   if(player.dodge>0 && !x && !z) z=-1;
   const speed=player.dodge>0?PLAYER.dodgeSpeed:PLAYER.speed*(player.guarding?GUARD.move:1);
   const rate=player.bound?0:player.slow*(player.boost>0?2:1);
-  if(player.dodge>0 && player.dodgeDir!=null){ // 第三人称：朝角色面向冲刺
+  player.dodgeAge+=dt;
+  if(player.dodge>0 && player.dodgeDir!=null){ // 第三人称：朝角色面向起步，摇杆可中途转向
+    if(player.moving){ const d=Math.atan2(x*c+z*s,z*c-x*s)-player.dodgeDir; player.dodgeDir+=Math.atan2(Math.sin(d),Math.cos(d))*Math.min(1,dt*12); }
     player.pos.x+=Math.sin(player.dodgeDir)*speed*rate*dt; player.pos.z+=Math.cos(player.dodgeDir)*speed*rate*dt;
   } else { player.pos.x+=(x*c+z*s)*speed*rate*dt; player.pos.z+=(z*c-x*s)*speed*rate*dt; }
   player.pos.clampLength(0,ISLAND_R);
@@ -80,11 +84,12 @@ export function updatePlayer(dt, input){
   camera.position.set(p.x+jitter(), (1.65+player.y)*(1-f)+.25*f+jitter(), p.z);
   camera.rotation.set(player.pitch, player.yaw, f*1.25, 'YXZ');
 
-  player.swing=Math.min(1,player.swing+dt/.34);
+  player.swing=Math.min(1,player.swing+dt/(player.shien?.26:.34));
   const t=player.swing, [from,to]=SWINGS[Math.max(0,player.combo)];
   let o=IDLE;
   player.parry=Math.max(0,(player.parry??0)-dt);
-  if(player.plunge) o=PLUNGE_POSE;
+  if(player.iai>0) o=[.12,-.42,-.5,-.15,1.45,1.5].map((v,i)=>i===0?v+Math.sin(player.iai/.45*Math.PI*2)*.14:v); // 抽刀一寸再收回
+  else if(player.plunge) o=PLUNGE_POSE;
   else if(player.parry>0) o=[-.02,-.08,-.6,.9,.9,-.5];   // 弹开
   else if(player.guarding) o=[.18,-.2,-.5,.25,1.25,.15]; // 横刀
   else if(t<1){ // 蓄势 → 劈出 → 收刀

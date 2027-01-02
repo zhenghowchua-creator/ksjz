@@ -30,8 +30,10 @@ function attack(n,t){
 }
 const BLOCK=H([-.25,-.65,.65],[.35,.25,1],[1,.35,.15],.18,.3,{ aL:[.25,-.6,.7],fL:[-.45,.35,1], crouch:.13, lL:[.3,-1,.4],sL:[0,-1,-.3],lR:[-.35,-1,-.35],sR:[0,-1,-.4] });
 const PARRY=H([-.65,.15,.75],[-.1,.85,.6],[.45,.9,.2],-.1,-.55,{ aL:[.7,-.4,-.3],fL:[.4,-.2,.5], crouch:.1, lL:[.25,-1,.5],sL:[0,-1,-.2],lR:[-.3,-1,-.4],sR:[0,-1,-.3] });
+const IAIPOSE=H([.15,-.7,.65],[.75,-.2,.5],[.25,-.15,-1],.55,.5,{ aL:[.15,-.8,.35],fL:[-.35,-.1,.9], crouch:.4, nod:.15, lL:[.1,-.3,1],sL:[0,-1,.05],lR:[-.12,-1,-.05],sR:[0,-.12,-1] });
 export function heroPose(s){ // 按优先级挑选当前动作
   if(s.dead) return DOWN;
+  if(s.iai>0) return IAIPOSE;
   if(s.plunge) return PLUNGE;
   if(s.parry>0) return PARRY;
   if(s.guard) return BLOCK;

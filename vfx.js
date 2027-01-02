@@ -125,4 +125,19 @@ export function bladeFire(group){ // 沿刀身弧线贴火焰
     s.position.set(0,(y-3)/880,(z-330)/880); s.userData.y=s.position.y; group.add(s); fires.push(s);
   }
 }
-export const flickerBlades=on=>fires.forEach(s=>{ s.visible=on; s.scale.set(.04+Math.random()*.025,.055+Math.random()*.05,1); s.position.y=s.userData.y+Math.random()*.012; });
+export const flickerBlades=(on,tint)=>fires.forEach(s=>{ s.visible=on; s.userData.c??=s.material.color.getHex(); s.material.color.set(tint??s.userData.c); s.scale.set(.04+Math.random()*.025,.055+Math.random()*.05,1); s.position.y=s.userData.y+Math.random()*.012; });
+export const aura=at=>glow.spawn(at,0x9b30ff,2,.4,2,-1);
+export function slash(from,to,bend,color=0xffffff){ // 一道折线状的细长剑气
+  const d=to.clone().sub(from), len=d.length(), side=new THREE.Vector3(-d.z,0,d.x).normalize();
+  const g=new THREE.Group(), mat=new THREE.MeshBasicMaterial({color,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false});
+  let a=from.clone();
+  for(let i=1;i<=4;i++){
+    const k=i/4, b=from.clone().addScaledVector(d,k).addScaledVector(side,bend*Math.sin(k*Math.PI)+(i<4?(Math.random()-.5)*.35:0));
+    b.y+=(Math.random()-.5)*.4;
+    const m=new THREE.Mesh(new THREE.BoxGeometry(.025,.07,a.distanceTo(b)),mat);
+    m.position.copy(a).lerp(b,.5); m.lookAt(b); g.add(m); a=b;
+  }
+  scene.add(g); let life=1;
+  const fade=()=>{ mat.opacity=life; if((life-=.06)>0) requestAnimationFrame(fade); else { scene.remove(g); g.children.forEach(m=>m.geometry.dispose()); mat.dispose(); } };
+  fade();
+}

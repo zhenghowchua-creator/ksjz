@@ -6,7 +6,7 @@ import { activeBlade } from './hero.js';
 import { trail, bladeFire, flickerBlades, crystals, updateVfx, fistCore, sparks, smoke, flame } from './vfx.js';
 
 const boneTrails=[0,1,2,3].map(()=>({ draw:trail(0x3fa9ff), prev:new THREE.Vector3() }));
-const fireTrail=trail(0xff2a10), plainTrail=trail(0x9fb4c8);
+const fireTrail=trail(0xff2a10), plainTrail=trail(0x9fb4c8), purpleTrail=trail(0x9b30ff);
 bladeGroups.forEach(bladeFire);
 const cores=[fistCore(),fistCore()];
 const a=new THREE.Vector3(), b=new THREE.Vector3();
@@ -26,9 +26,10 @@ export function updateEffects(dt){
   g.updateWorldMatrix(true,false);
   g.localToWorld(a.set(0,0,-.35)); g.localToWorld(b.set(0,.02,-.85));
   const swinging=g.visible && player.swing>.25 && player.swing<.65;
-  fireTrail(a,b,swinging&&fiery?.3:0); plainTrail(a,b,swinging&&!fiery?.25:0);
+  const violet=player.shien>0;
+  fireTrail(a,b,swinging&&fiery&&!violet?.3:0); plainTrail(a,b,swinging&&!fiery&&!violet?.25:0); purpleTrail(a,b,swinging&&violet?.9:0);
   if(fiery && g.visible && (swinging || player.plunge)) flame(a.lerp(b,Math.random()));
   if(boss.stance) smoke(a.set(boss.pos.x,.4,boss.pos.z));
   if(boss.state==='compass') crystals(a.set(boss.pos.x+(Math.random()-.5)*5,.1,boss.pos.z+(Math.random()-.5)*5));
-  flickerBlades(boss.hp>0); updateVfx(dt);
+  flickerBlades(boss.hp>0||player.shien>0, player.shien>0?0x8a1fff:undefined); updateVfx(dt);
 }
