@@ -65,7 +65,7 @@ export function lightColumn(){ // 整体向上的光柱
   m.visible=false; scene.add(m); return m;
 }
 const ringGeo=new THREE.RingGeometry(.975,1,96).rotateX(-Math.PI/2);
-export function goldRing(pos,size){
-  const m=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color:0xffd98a,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+export function goldRing(pos,size,color=0xffd98a){
+  const m=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
   m.position.set(pos.x,.08,pos.z); scene.add(m); list.push({m,life:.45,size,t:0});
 }

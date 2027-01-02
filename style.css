@@ -62,3 +62,5 @@ button:disabled{opacity:.35}
 #shien{position:fixed;right:calc(6vw + 176px);bottom:10vh;width:56px;height:56px;font-size:13px;border-color:#b266ff}
 #shien .bar{display:block}#shienBar{background:#9b30ff!important}
 .cine #shien{display:none!important}
+#flow{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(ellipse at center,#0000001f 30%,#000000e6 100%)}
+#flow.on{opacity:1}

@@ -1,5 +1,6 @@
 // 第三人称主角（Tifa）：加载、握拳、按状态播放动画
 import * as THREE from 'three';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { scene, loadModel } from './world.js';
 import { player, bladeGroups } from './player.js';
@@ -65,10 +66,17 @@ function holdSword(){ // 手腕保持原样，只把刀柄放进拳心
   sword.position.set(0,0,0); fingers.palm.forEach(b=>sword.position.add(at(b))); sword.position.divideScalar(fingers.palm.length);
   sword.lookAt(sword.position.clone().sub(want)); // 刀身角度以动画为准，手去握刀
 }
+const ghosts=[], white=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.35,depthWrite:false});
+export function spawnGhost(pos){ // 极限闪避留下的半透明残影
+  const g=clone(root); g.traverse(o=>{ if(o.isMesh){ o.material=white; o.castShadow=false; } });
+  g.visible=true; g.position.set(pos.x,0,pos.z); if(!view.third) g.rotation.y=player.yaw+Math.PI;
+  scene.add(g); ghosts.push({ g, life:1.5 });
+}
 export const activeBlade=()=>view.third?sword:bladeGroups[0];
 export const hideHero=()=>{ root.visible=sword.visible=sheath.visible=false; };
 export function updateHero(dt, armed, enemy){
   root.visible=view.third; sword.visible=view.third&&armed;
+  for(let i=ghosts.length-1;i>=0;i--) if((ghosts[i].life-=dt)<=0){ scene.remove(ghosts[i].g); ghosts.splice(i,1); }
   const raw=Math.min(12,Math.hypot(player.pos.x-prev.x,player.pos.z-prev.z)/Math.max(dt,.001)); prev.copy(player.pos);
   spd+=(raw-spd)*(1-Math.exp(-dt*12)); const speed=spd; // 平滑速度，避免走跑来回跳
   const air=player.y>0;

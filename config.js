@@ -24,5 +24,6 @@ export const CAMERA = { pitchDown:-1, pitchUp:.55, kneeHeight:.55, nearHeight:1 
 export const GUARD = { max:100, rate:100/3, window:.18, failCost:50, reduce:.3, move:.35 };
 // 极限闪避窗口、居合与紫炎
 export const PERFECT_DODGE = .15;
-export const IAI = { time:.45, range:12, damage:60, heal:.03, slowTime:2 };
-export const SHIEN = { max:70, time:30, cooldown:.28, range:4.2, burn:4, burnTime:3, wave:10, waveRate:.6 };
+// 心流：持续、敌人速度倍率、点按/蓄力时间、每道剑气伤害与回血
+export const FLOW = { time:1.5, scale:.3, chargeScale:.1, tap:.2, step:.7, maxHold:3, range:12, damage:45, heal:.01 };
+export const SHIEN = { max:70, time:20, heal:.01, cooldown:.28, range:4.2, burn:4, burnTime:3, wave:10, waveRate:.6 };

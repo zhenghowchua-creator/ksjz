@@ -21,7 +21,7 @@ let route=null, routeAge=0;
 export const boss={ pos:root.position, root, body };
 export const limbs=()=>rig?.limbs??[];
 export function resetBoss(){
-  Object.assign(boss,{ hp:BOSS.hp, state:'chase', t:.8, move:null, i:0, flinch:0, dead:0, weak:false, stun:0, stagger:0, chill:0, slow:0, ulted:false, phase:1, phaseTime:0, compassCd:MOVES.compass.first, intro:4, turned:0 });
+  Object.assign(boss,{ hp:BOSS.hp, state:'chase', t:.8, move:null, i:0, flinch:0, dead:0, weak:false, stun:0, stagger:0, slow:0, ulted:false, phase:1, phaseTime:0, compassCd:MOVES.compass.first, intro:4, turned:0 });
   boss.pos.set(0,0,-4); body.rotation.set(0,0,0); body.position.y=0; rig?.setArm(1);
 }
 export function damageBoss(n){ // 返回实际伤害，0 表示无效
@@ -95,14 +95,14 @@ export function updateBoss(dt, player, hit){
     return;
   }
   if(boss.phase===2) boss.phaseTime+=dt;
-  boss.compassCd-=dt; boss.chill-=dt;
+  boss.compassCd-=dt;
   if(boss.stagger>0){ boss.stagger-=dt; poseBoss(POSES.rest,k*.4); return; }
   if(boss.state==='compass'||boss.state==='scripted') return; // 由 compass.js 接管
   if(boss.stun>0){ boss.stun-=dt; poseBoss(POSES.rest,k); return; }
   if(boss.slow>0){ boss.slow-=dt; dt*=ULT.slowRate; }
   const to=player.pos.clone().sub(boss.pos), d=to.length(); to.normalize();
   const fwd=new THREE.Vector3(Math.sin(root.rotation.y),0,Math.cos(root.rotation.y));
-  const step=s=>{ boss.pos.addScaledVector(fwd,Math.min(s*dt*(boss.chill>0?.5:1),Math.max(0,d-1.3))); boss.pos.clampLength(0,ISLAND_R); };
+  const step=s=>{ boss.pos.addScaledVector(fwd,Math.min(s*dt,Math.max(0,d-1.3))); boss.pos.clampLength(0,ISLAND_R); };
   const face=()=>root.rotation.y=Math.atan2(to.x,to.z);
   const blocked=(boss.state==='chase'||boss.state==='approach') && !visible(boss.pos,player.pos);
   if(blocked && (routeAge-=dt)<=0){ route=waypoint(boss.pos,player.pos); routeAge=.3; }

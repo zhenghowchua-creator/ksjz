@@ -5,7 +5,7 @@ import { boss, resetBoss, updateBoss, damageBoss, staggerBoss } from './boss.js'
 import { sfx, bgm, walk, countdown, setLoop } from './audio.js';
 
 import { updateSky } from './skyisland.js';
-import { skill, resetSkills, updateSkills, startIai, startShien, shienSwing, perfectDodge, gain } from './skills.js';
+import { skill, resetSkills, updateSkills, pressFlow, releaseFlow, cancelFlow, timeScale, heal, startShien, shienSwing, perfectDodge, gain } from './skills.js';
 import { guard, pressGuard, releaseGuard, cancelGuard, resetGuard, updateGuard, resolveHit } from './guard.js';
 import { visible } from './collision.js';
 import { updateFx, goldRing } from './fx.js';
@@ -26,10 +26,10 @@ const input={x:0,y:0}, keys=new Set();
 let running=false, over=true, stickId=null, lookId=null, last={};
 
 function useWeapon(){
-  if(player.bound || player.guarding || startIai()) return;
+  if(player.bound || player.guarding || pressFlow()) return;
   attack(()=>{ shienSwing(); strike(); });
 }
-function evade(){ if(dodge(view.third?view.heading:null)) cancelGuard(); }
+function evade(){ cancelFlow(); if(dodge(view.third?view.heading:null)) cancelGuard(); }
 const clear=()=>visible(player.pos,boss.pos,.1); // 中间有石柱则打不到
 function deal(n){
   if(over||boss.hp<=0) return;
@@ -41,10 +41,11 @@ function reflect(n){ // 格挡反弹：不飘数字，同样算造成伤害
 }
 
 function plungeImpact(){
-  boss.hp>0 ? flameWave(player.pos,PLUNGE.radius) : goldRing(player.pos,PLUNGE.radius);
+  if(player.shien){ goldRing(player.pos,PLUNGE.radius,0xb266ff); flameWave(player.pos,PLUNGE.radius,true); }
+  else goldRing(player.pos,PLUNGE.radius);
   if(Math.hypot(boss.pos.x-player.pos.x,boss.pos.z-player.pos.z)<PLUNGE.radius && boss.hp>0 && clear()){
     sfx('blood2.mp3'); const n=Math.round((PLAYER.damage+Math.floor(Math.random()*6))*PLUNGE.multiplier);
-    const before=boss.hp; deal(n); // 按实际扣掉的血量吸血
+    const before=boss.hp; deal(n); if(player.shien) heal(SHIEN.heal); // 按实际扣掉的血量吸血
     player.hp=Math.min(PLAYER.hp,player.hp+Math.max(0,before-boss.hp)*PLUNGE.lifesteal);
   }
 }
@@ -53,7 +54,7 @@ function strike(){
   const facing=(-Math.sin(player.yaw)*dx-Math.cos(player.yaw)*dz)/(d||1);
   if(boss.hp<=0 || !clear() || d>(player.shien?SHIEN.range:PLAYER.range) || (!view.third && facing<.6)) return;
   const n=PLAYER.damage+Math.floor(Math.random()*6);
-  sfx(Math.random()<.5?'blood1.mp3':'blood2.mp3'); deal(n);
+  sfx(Math.random()<.5?'blood1.mp3':'blood2.mp3'); deal(n); if(player.shien) heal(SHIEN.heal);
 }
 let hitstop=0;
 function onBossHit(raw){
@@ -79,12 +80,14 @@ function start(){
 function newGame(){ over=true; cutin.unlock(); start(); }
 function pause(){ // 返回是否真的暂停了
   if(!running||over) return false;
-  releaseGuard(); running=false; ult.paused=true; cutin.pause(); pauseSong(); setLoop(countdown,false); setLoop(bgm,false); setLoop(walk,false);
+  releaseGuard(); cancelFlow(); running=false; ult.paused=true; cutin.pause(); pauseSong(); setLoop(countdown,false); setLoop(bgm,false); setLoop(walk,false);
   return true;
 }
 const pauseToMenu=()=>{ if(pause()) showMenu(); };
 const press=(id,fn)=>$(id).addEventListener('pointerdown',()=>running&&!over&&!ult.active&&!sp.active&&fn());
-press('attack',useWeapon); press('guard',pressGuard); press('shien',startShien);
+press('attack',useWeapon);
+$('attack').addEventListener('pointerdown',e=>$('attack').setPointerCapture(e.pointerId));
+for(const n of ['pointerup','pointercancel','lostpointercapture']) $('attack').addEventListener(n,releaseFlow); press('guard',pressGuard); press('shien',startShien);
 $('guard').addEventListener('pointerdown',e=>$('guard').setPointerCapture(e.pointerId));
 for(const n of ['pointerup','pointercancel','lostpointercapture']) $('guard').addEventListener(n,releaseGuard);
  press('jump',jump);
@@ -118,9 +121,9 @@ $('look').onpointermove=e=>{
 $('look').onpointerup=$('look').onpointercancel=()=>lookId=null;
 addEventListener('keydown',e=>{
   keys.add(e.code); if(!running||over||ult.active||sp.active) return;
-  if(e.code==='KeyJ') useWeapon(); if(e.code==='KeyK'&&!e.repeat) pressGuard(); if(e.code==='KeyL') startShien(); if(e.code==='Space') jump(); if(e.code==='ShiftLeft') evade(); if(e.code==='Escape') pauseToMenu();
+  if(e.code==='KeyJ'&&!e.repeat) useWeapon(); if(e.code==='KeyK'&&!e.repeat) pressGuard(); if(e.code==='KeyL') startShien(); if(e.code==='Space') jump(); if(e.code==='ShiftLeft') evade(); if(e.code==='Escape') pauseToMenu();
 });
-addEventListener('keyup',e=>{ keys.delete(e.code); if(e.code==='KeyK') releaseGuard(); });
+addEventListener('keyup',e=>{ keys.delete(e.code); if(e.code==='KeyK') releaseGuard(); if(e.code==='KeyJ') releaseFlow(); });
 addEventListener('blur',releaseGuard);
 
 resetPlayer(); resetBoss(); updatePlayer(0,{x:0,y:0});
@@ -140,12 +143,12 @@ function frame(now){
     const kx=keys.has('KeyD')-keys.has('KeyA'), ky=keys.has('KeyS')-keys.has('KeyW');
     if(updatePlayer(dt, ult.active?{x:0,y:0}:kx||ky?{x:kx,y:ky}:input)) plungeImpact();
     updateSkills(dt); $('shienBar').style.width=(player.shien>0?player.shien/SHIEN.time:skill.energy/SHIEN.max)*100+'%';
-    $('shien').style.opacity=skill.energy>=SHIEN.max||player.shien>0?1:.4; $('attack').textContent=skill.iaiReady?'居':'斩';
+    $('shien').style.opacity=skill.energy>=SHIEN.max||player.shien>0?1:.4; $('attack').textContent=skill.flow>0?'居':'斩'; $('flow').classList.toggle('on',skill.flow>0);
     updateGuard(dt); $('posture').style.width=guard.posture+'%';
-    updateUlt(dt, player); if(!ult.active) updateBoss(dt, player, onBossHit);
-    updateCompass(dt, player, onBossHit, reflect); collide(boss.pos,.5); // 反弹伤害不飘数字
+    updateUlt(dt, player); if(!ult.active) updateBoss(dt*timeScale(), player, onBossHit);
+    updateCompass(dt*timeScale(), player, onBossHit, reflect); collide(boss.pos,.5); // 反弹伤害不飘数字
     $('boss').style.display=boss.hp>0?'':'none';
-    updateWorld(dt); updateSky(dt); updateFx(dt); updateFinale(dt,player,boss);
+    updateWorld(dt*timeScale()); updateSky(dt); updateFx(dt*timeScale()); updateFinale(dt,player,boss);
     $('dodge').style.opacity=player.dodgeCd>0||player.stamina<PLAYER.dodgeCost?.35:1;
     $('stamina').style.width=player.stamina/PLAYER.stamina*100+'%';
     $('red').style.opacity=player.hp<=0?.5:0;
